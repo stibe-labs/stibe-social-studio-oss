@@ -24,7 +24,7 @@ Deploy your own private social media automation studio on **Cloudflare Workers +
 
 ### 1. Clone & Install
 ```bash
-git clone https://github.com/stibelabs/stibe-social-studio-oss.git
+git clone https://github.com/stibe-labs/stibe-social-studio-oss.git
 cd stibe-social-studio-oss
 npm install
 ```
