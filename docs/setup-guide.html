@@ -1,0 +1,339 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Stibe Social Studio — Self-Hosted Setup Guide</title>
+  <style>
+    @font-face {
+      font-family: "GolosText";
+      src: url("../web/public/fonts/GolosText-Variable.ttf") format("truetype");
+      font-weight: 400 800;
+    }
+    @page {
+      size: A4;
+      margin: 0;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "GolosText", -apple-system, BlinkMacSystemFont, sans-serif;
+      background: #010101;
+      color: #ffffff;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    .page {
+      width: 210mm;
+      height: 297mm;
+      padding: 18mm 18mm 16mm 18mm;
+      background: #010101;
+      background-image: radial-gradient(ellipse 80% 35% at 50% 0%, rgba(255,255,255,0.09) 0%, transparent 70%);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      page-break-after: always;
+      position: relative;
+      overflow: hidden;
+    }
+    .page:last-child { page-break-after: auto; }
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-bottom: 10px;
+      border-bottom: 1px solid rgba(255,255,255,0.12);
+    }
+    .logo {
+      height: 36px;
+      filter: invert(1) brightness(2);
+      margin-left: -4px;
+    }
+    .pill {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 9.5px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      padding: 5px 12px;
+      border-radius: 999px;
+      border: 1px solid rgba(255,255,255,0.22);
+      background: rgba(255,255,255,0.06);
+      color: rgba(255,255,255,0.88);
+    }
+    h1 {
+      font-size: 32px;
+      font-weight: 600;
+      letter-spacing: -0.035em;
+      line-height: 1.08;
+      margin-top: 18px;
+    }
+    .lead {
+      font-size: 13.5px;
+      color: rgba(255,255,255,0.70);
+      line-height: 1.5;
+      margin-top: 8px;
+      max-width: 92%;
+    }
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-top: 16px;
+    }
+    .card {
+      border-radius: 14px;
+      border: 1px solid rgba(255,255,255,0.15);
+      background: linear-gradient(155deg, rgba(255,255,255,0.08) 0%, rgba(255,255,255,0.02) 100%);
+      padding: 13px 14px;
+    }
+    .card-kicker {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 9px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: rgba(255,255,255,0.52);
+    }
+    .card-title {
+      font-size: 14px;
+      font-weight: 600;
+      margin-top: 4px;
+      color: #ffffff;
+    }
+    .card-body {
+      font-size: 11px;
+      color: rgba(255,255,255,0.70);
+      line-height: 1.42;
+      margin-top: 5px;
+    }
+    .step-box {
+      margin-top: 14px;
+      border-radius: 16px;
+      border: 1px solid rgba(255,255,255,0.16);
+      background: rgba(255,255,255,0.03);
+      padding: 14px 16px;
+    }
+    .step-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+    .step-title {
+      font-size: 14px;
+      font-weight: 600;
+    }
+    .step-tag {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 9px;
+      color: rgba(255,255,255,0.55);
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+    }
+    pre {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 10px;
+      line-height: 1.5;
+      background: #0a0a0a;
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 10px;
+      padding: 10px 12px;
+      color: #f4f4f5;
+      white-space: pre-wrap;
+      margin-top: 6px;
+    }
+    .note {
+      font-size: 11px;
+      color: rgba(255,255,255,0.68);
+      line-height: 1.45;
+      margin-top: 6px;
+    }
+    .cta-box {
+      margin-top: 16px;
+      border-radius: 18px;
+      border: 1px solid rgba(255,255,255,0.28);
+      background: linear-gradient(145deg, rgba(255,255,255,0.14) 0%, rgba(255,255,255,0.04) 100%);
+      padding: 16px 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 14px;
+    }
+    .cta-btn {
+      background: #ffffff;
+      color: #010101;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 10px 18px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+    .footer {
+      border-top: 1px solid rgba(255,255,255,0.12);
+      padding-top: 9px;
+      display: flex;
+      justify-content: space-between;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 9px;
+      letter-spacing: 0.12em;
+      color: rgba(255,255,255,0.48);
+      text-transform: uppercase;
+    }
+  </style>
+</head>
+<body>
+  <!-- PAGE 1: OVERVIEW + CLOUDFLARE DEPLOY -->
+  <section class="page">
+    <div>
+      <div class="topbar">
+        <img src="../web/public/brand/stibe-logo.png" alt="Stibe Labs" class="logo" />
+        <span class="pill">OPEN-SOURCE SETUP GUIDE · MIT LICENSE</span>
+      </div>
+
+      <h1>Stibe Social Studio.<br />Self-Hosted on Cloudflare.</h1>
+      <p class="lead">
+        Deploy your own private 24/7 social media scheduler, R2 media vault, auto-reply engine, and Remote MCP
+        server on your own Cloudflare account in under 10 minutes—zero recurring SaaS fees, zero vendor lock-in.
+      </p>
+
+      <div class="grid-3">
+        <div class="card">
+          <div class="card-kicker">01 · PLATFORMS</div>
+          <div class="card-title">5 Social Channels</div>
+          <div class="card-body">YouTube Shorts, Instagram (Reels + Carousels), Facebook Pages, LinkedIn &amp; X via Buffer Free.</div>
+        </div>
+        <div class="card">
+          <div class="card-kicker">02 · INFRASTRUCTURE</div>
+          <div class="card-title">100% Your Cloud</div>
+          <div class="card-body">Runs on your Cloudflare Workers Cron (*/5m), your D1 SQLite database &amp; your R2 media bucket.</div>
+        </div>
+        <div class="card">
+          <div class="card-kicker">03 · AI READY</div>
+          <div class="card-title">Remote MCP Server</div>
+          <div class="card-body">Connect Antigravity or Claude Code directly to /mcp to schedule &amp; audit posts from chat.</div>
+        </div>
+      </div>
+
+      <div class="step-box">
+        <div class="step-head">
+          <span class="step-title">Step 1 · Clone the Open-Source Repository</span>
+          <span class="step-tag">TERMINAL</span>
+        </div>
+        <pre>git clone https://github.com/stibelabs/stibe-social-studio-oss.git
+cd stibe-social-studio-oss
+npm install</pre>
+      </div>
+
+      <div class="step-box">
+        <div class="step-head">
+          <span class="step-title">Step 2 · Create Your Cloudflare D1 Database &amp; R2 Bucket</span>
+          <span class="step-tag">CLOUDFLARE FREE TIER</span>
+        </div>
+        <pre>npx wrangler login
+npx wrangler d1 create stibe-social-db
+npx wrangler r2 bucket create your-social-studio-media</pre>
+        <p class="note">
+          1) Paste the printed <strong>database_id</strong> into <code>wrangler.jsonc</code>.<br />
+          2) In Cloudflare Dashboard → <strong>R2 → your-social-studio-media → Settings</strong>, enable <strong>Public Development URL</strong> (<code>r2.dev</code>) and set <code>R2_PUBLIC_BASE_URL</code> + <code>APP_ORIGIN</code> in <code>wrangler.jsonc</code>.
+        </p>
+      </div>
+
+      <div class="step-box">
+        <div class="step-head">
+          <span class="step-title">Step 3 · Run D1 Migrations, Set Secrets &amp; Deploy</span>
+          <span class="step-tag">100% PRIVATE KEYS</span>
+        </div>
+        <pre>npx wrangler d1 execute stibe-social-db --remote --file=d1/0001_initial_schema.sql
+npx wrangler d1 execute stibe-social-db --remote --file=d1/0002_ads_and_autoreply.sql
+npx wrangler d1 execute stibe-social-db --remote --file=d1/0003_add_x_twitter.sql
+
+npx wrangler secret put ADMIN_PASSWORD_HASH
+npx wrangler secret put SESSION_SECRET
+npx wrangler secret put MCP_API_KEY
+npx wrangler secret put ENCRYPTION_KEY
+
+npm run build &amp;&amp; npx wrangler deploy</pre>
+      </div>
+    </div>
+
+    <div class="footer">
+      <span>BUILT BY STIBE LABS PRIVATE LIMITED · MIT LICENSE</span>
+      <span>PAGE 01 / 02 · WWW.STIBE.IN</span>
+    </div>
+  </section>
+
+  <!-- PAGE 2: ZAPIER + BUFFER + MCP + STIBE FDE CTA -->
+  <section class="page">
+    <div>
+      <div class="topbar">
+        <img src="../web/public/brand/stibe-logo.png" alt="Stibe Labs" class="logo" />
+        <span class="pill">ZAPIER · BUFFER · MCP · FDE</span>
+      </div>
+
+      <div class="step-box" style="margin-top: 16px;">
+        <div class="step-head">
+          <span class="step-title">Step 4 · Connect Your Social Channels via Zapier Catch Hooks</span>
+          <span class="step-tag">WORKS ON ZAPIER FREE 2-STEP</span>
+        </div>
+        <p class="note">
+          Because Cloudflare Workers handles scheduling, retries, and URL chaining for free, your Zapier Zaps only need <strong>2 steps</strong> (Trigger: <strong>Webhooks by Zapier → Catch Hook</strong> → Action: Publish):
+        </p>
+        <pre>• YouTube Shorts:      Action = YouTube → Upload Video (map title, caption, videoUrl)
+• Instagram Reels:     Action = Instagram for Business → Publish Video (videoUrl, caption)
+• Instagram Carousel:  Action = Instagram for Business → Publish Photo(s) (mediaUrls, caption)
+• Facebook Video:      Action = Facebook Pages → Create Page Video (title, videoUrl, caption)
+• Facebook Carousel:   Action = Facebook Pages → Create Page Photo (mediaUrls, caption)
+• LinkedIn Company:    Action = LinkedIn → Create Company Update (caption, thumbUrl, chainedUrl)
+• X (Twitter) Free:    Action = Buffer → Add to Queue (Share Now · caption, thumbUrl)</pre>
+        <p class="note">
+          Open your deployed Studio dashboard → <strong>MCP &amp; Hooks</strong> → paste each Catch Hook URL. All webhooks are stored <strong>AES-GCM encrypted</strong> in your D1 database.
+        </p>
+      </div>
+
+      <div class="step-box">
+        <div class="step-head">
+          <span class="step-title">Step 5 · Connect Antigravity or Claude Code via Remote MCP</span>
+          <span class="step-tag">OPTIONAL AI CONTROL</span>
+        </div>
+        <pre>{
+  "mcpServers": {
+    "my-social-studio": {
+      "url": "https://YOUR_WORKER_URL/mcp",
+      "headers": {
+        "Authorization": "Bearer YOUR_MCP_API_KEY"
+      }
+    }
+  }
+}</pre>
+      </div>
+
+      <div class="step-box">
+        <div class="step-head">
+          <span class="step-title">Copyright, License &amp; Security Notice</span>
+          <span class="step-tag">LEGAL</span>
+        </div>
+        <p class="note">
+          • <strong>License:</strong> Source code is released under the <strong>MIT License</strong> — Copyright © 2026 Stibe Labs Private Limited.<br />
+          • <strong>Zero Data Sharing:</strong> Your deployment runs exclusively on your own Cloudflare &amp; Zapier accounts.<br />
+          • <strong>Trademarks:</strong> "Stibe Labs" and "stibe.in" remain trademarks of Stibe Labs Private Limited (see <code>NOTICE</code>).
+        </p>
+      </div>
+
+      <div class="cta-box">
+        <div>
+          <div class="card-kicker">FORWARD DEPLOYED ENGINEERING · STIBE LABS</div>
+          <div style="font-size: 16px; font-weight: 600; margin-top: 4px;">
+            Want custom Automation, Agentic AI &amp; Systems built for your business?
+          </div>
+          <div class="note" style="margin-top: 4px;">
+            We embed a Fractional CTO / Forward Deployed Engineer directly into your operations to ship production systems in weeks.
+          </div>
+        </div>
+        <div class="cta-btn">www.stibe.in ↗</div>
+      </div>
+    </div>
+
+    <div class="footer">
+      <span>STIBE SOCIAL STUDIO · OPEN-SOURCE EDITION</span>
+      <span>PAGE 02 / 02 · WWW.STIBE.IN</span>
+    </div>
+  </section>
+</body>
+</html>

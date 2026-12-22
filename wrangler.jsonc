@@ -1,0 +1,39 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "stibe-social-studio",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-12-22",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": {
+    "enabled": true,
+    "traces": {
+      "enabled": true
+    }
+  },
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*", "/mcp", "/health"]
+  },
+  "triggers": {
+    "crons": ["*/5 * * * *"]
+  },
+  "vars": {
+    "R2_PUBLIC_BASE_URL": "https://YOUR_R2_PUBLIC_SUBDOMAIN.r2.dev",
+    "APP_ORIGIN": "https://YOUR_WORKER_OR_CUSTOM_DOMAIN"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "stibe-social-db",
+      "database_id": "YOUR_CLOUDFLARE_D1_DATABASE_ID"
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "MEDIA",
+      "bucket_name": "your-social-studio-media"
+    }
+  ]
+}
