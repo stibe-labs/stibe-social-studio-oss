@@ -24,7 +24,7 @@
     .page {
       width: 210mm;
       height: 297mm;
-      padding: 18mm 18mm 16mm 18mm;
+      padding: 17mm 17mm 15mm 17mm;
       background: #010101;
       background-image: radial-gradient(ellipse 80% 35% at 50% 0%, rgba(255,255,255,0.09) 0%, transparent 70%);
       display: flex;
@@ -43,7 +43,7 @@
       border-bottom: 1px solid rgba(255,255,255,0.12);
     }
     .logo {
-      height: 36px;
+      height: 35px;
       filter: invert(1) brightness(2);
       margin-left: -4px;
     }
@@ -59,98 +59,157 @@
       color: rgba(255,255,255,0.88);
     }
     h1 {
-      font-size: 32px;
+      font-size: 31px;
       font-weight: 600;
       letter-spacing: -0.035em;
       line-height: 1.08;
-      margin-top: 18px;
+      margin-top: 16px;
+    }
+    h2.page-title {
+      font-size: 24px;
+      font-weight: 600;
+      letter-spacing: -0.03em;
+      line-height: 1.15;
+      margin-top: 14px;
     }
     .lead {
-      font-size: 13.5px;
-      color: rgba(255,255,255,0.70);
-      line-height: 1.5;
-      margin-top: 8px;
-      max-width: 92%;
+      font-size: 13px;
+      color: rgba(255,255,255,0.72);
+      line-height: 1.48;
+      margin-top: 7px;
+      max-width: 95%;
     }
     .grid-3 {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
       gap: 10px;
-      margin-top: 16px;
+      margin-top: 14px;
+    }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin-top: 10px;
     }
     .card {
       border-radius: 14px;
       border: 1px solid rgba(255,255,255,0.15);
       background: linear-gradient(155deg, rgba(255,255,255,0.08) 0%, rgba(255,255,255,0.02) 100%);
-      padding: 13px 14px;
+      padding: 12px 13px;
     }
     .card-kicker {
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      font-size: 9px;
+      font-size: 8.8px;
       letter-spacing: 0.14em;
       text-transform: uppercase;
-      color: rgba(255,255,255,0.52);
+      color: rgba(255,255,255,0.55);
     }
     .card-title {
-      font-size: 14px;
+      font-size: 13.5px;
       font-weight: 600;
-      margin-top: 4px;
+      margin-top: 3px;
       color: #ffffff;
     }
     .card-body {
-      font-size: 11px;
-      color: rgba(255,255,255,0.70);
+      font-size: 10.6px;
+      color: rgba(255,255,255,0.72);
       line-height: 1.42;
-      margin-top: 5px;
+      margin-top: 4px;
     }
     .step-box {
-      margin-top: 14px;
-      border-radius: 16px;
+      margin-top: 12px;
+      border-radius: 15px;
       border: 1px solid rgba(255,255,255,0.16);
       background: rgba(255,255,255,0.03);
-      padding: 14px 16px;
+      padding: 13px 15px;
     }
     .step-head {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      margin-bottom: 8px;
+      margin-bottom: 6px;
+      gap: 8px;
     }
     .step-title {
-      font-size: 14px;
+      font-size: 13.5px;
       font-weight: 600;
+      color: #ffffff;
     }
     .step-tag {
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      font-size: 9px;
-      color: rgba(255,255,255,0.55);
+      font-size: 8.8px;
+      color: rgba(255,255,255,0.56);
       letter-spacing: 0.12em;
       text-transform: uppercase;
+      white-space: nowrap;
     }
     pre {
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      font-size: 10px;
-      line-height: 1.5;
+      font-size: 9.8px;
+      line-height: 1.48;
       background: #0a0a0a;
       border: 1px solid rgba(255,255,255,0.12);
       border-radius: 10px;
-      padding: 10px 12px;
+      padding: 9px 11px;
       color: #f4f4f5;
       white-space: pre-wrap;
       margin-top: 6px;
     }
     .note {
-      font-size: 11px;
-      color: rgba(255,255,255,0.68);
-      line-height: 1.45;
+      font-size: 10.8px;
+      color: rgba(255,255,255,0.72);
+      line-height: 1.44;
+      margin-top: 5px;
+    }
+    .ig-list {
       margin-top: 6px;
+      padding-left: 16px;
+      font-size: 10.7px;
+      color: rgba(255,255,255,0.78);
+      line-height: 1.46;
+    }
+    .ig-list li {
+      margin-bottom: 4px;
+    }
+    .ig-list strong { color: #ffffff; }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 9.6px;
+      background: rgba(255,255,255,0.09);
+      padding: 1px 5px;
+      border-radius: 4px;
+      color: #ffffff;
+    }
+    .flow-strip {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .flow-node {
+      border-radius: 12px;
+      border: 1px solid rgba(255,255,255,0.16);
+      background: rgba(255,255,255,0.04);
+      padding: 9px 10px;
+    }
+    .flow-num {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 8.5px;
+      color: #6ee7b7;
+      letter-spacing: 0.12em;
+    }
+    .flow-text {
+      font-size: 10.4px;
+      color: rgba(255,255,255,0.86);
+      margin-top: 3px;
+      line-height: 1.35;
     }
     .cta-box {
-      margin-top: 16px;
+      margin-top: 14px;
       border-radius: 18px;
       border: 1px solid rgba(255,255,255,0.28);
       background: linear-gradient(145deg, rgba(255,255,255,0.14) 0%, rgba(255,255,255,0.04) 100%);
-      padding: 16px 18px;
+      padding: 15px 17px;
       display: flex;
       justify-content: space-between;
       align-items: center;
@@ -167,7 +226,7 @@
     }
     .footer {
       border-top: 1px solid rgba(255,255,255,0.12);
-      padding-top: 9px;
+      padding-top: 8px;
       display: flex;
       justify-content: space-between;
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -179,7 +238,7 @@
   </style>
 </head>
 <body>
-  <!-- PAGE 1: OVERVIEW + CLOUDFLARE DEPLOY -->
+  <!-- PAGE 1: OVERVIEW + CLOUDFLARE 1-COMMAND DEPLOY -->
   <section class="page">
     <div>
       <div class="topbar">
@@ -189,8 +248,8 @@
 
       <h1>Stibe Social Studio.<br />Self-Hosted on Cloudflare.</h1>
       <p class="lead">
-        Deploy your own private 24/7 social media scheduler, R2 media vault, auto-reply engine, and Remote MCP
-        server on your own Cloudflare account in under 10 minutes—zero recurring SaaS fees, zero vendor lock-in.
+        Deploy your own private 24/7 social media scheduler, R2 media vault, Follow-Gated Instagram Comment-to-DM engine,
+        and Remote MCP server on your own Cloudflare account in under 10 minutes—zero recurring SaaS fees.
       </p>
 
       <div class="grid-3">
@@ -200,14 +259,14 @@
           <div class="card-body">YouTube Shorts, Instagram (Reels + Carousels), Facebook Pages, LinkedIn &amp; X via Buffer Free.</div>
         </div>
         <div class="card">
-          <div class="card-kicker">02 · INFRASTRUCTURE</div>
-          <div class="card-title">100% Your Cloud</div>
-          <div class="card-body">Runs on your Cloudflare Workers Cron (*/5m), your D1 SQLite database &amp; your R2 media bucket.</div>
+          <div class="card-kicker">02 · FOLLOW-GATED DM</div>
+          <div class="card-title">Comment → DM Funnel</div>
+          <div class="card-body">Auto-replies to comments + checks live Instagram follow status before unlocking your guide or link.</div>
         </div>
         <div class="card">
           <div class="card-kicker">03 · AI READY</div>
-          <div class="card-title">Remote MCP Server</div>
-          <div class="card-body">Connect Antigravity or Claude Code directly to /mcp to schedule &amp; audit posts from chat.</div>
+          <div class="card-title">Free ChatGPT + MCP</div>
+          <div class="card-body">1-click prompt copy for free ChatGPT/Gemini plus optional /mcp control for AI agents.</div>
         </div>
       </div>
 
@@ -221,39 +280,127 @@ cd stibe-social-studio-oss
 npm install
 npm run setup</pre>
         <p class="note">
-          <strong>Guided Wizard:</strong> <code>npm run setup</code> automatically logs into Cloudflare, creates your D1 database and R2 bucket, enables public media URLs, generates PBKDF2 + AES-GCM secrets, applies migrations, and deploys your Studio.
+          <strong>Guided Wizard:</strong> <code>npm run setup</code> automatically logs into Cloudflare, creates your D1 database &amp; R2 bucket, enables public media URLs, generates PBKDF2 + AES-GCM secrets, applies all 4 SQL migrations, and deploys your Studio.
         </p>
       </div>
 
       <div class="step-box">
         <div class="step-head">
-          <span class="step-title">Step 2 · Use Free ChatGPT, Gemini, or Claude (No Coding)</span>
-          <span class="step-tag">FREE AI WORKFLOW</span>
+          <span class="step-title">Step 2 · Use Free ChatGPT, Gemini, or Claude (Zero Paid AI API)</span>
+          <span class="step-tag">NO-CODE COPY ENGINE</span>
         </div>
         <p class="note">
-          Open your deployed Studio dashboard → <strong>Compose Post</strong> → enter your topic → click <strong>Copy Prompt for ChatGPT</strong> → paste ChatGPT's JSON reply into <strong>Auto-Fill Copy</strong>. Works 100% free with any AI chatbot.
+          Open your deployed Studio dashboard → <strong>Compose Post</strong> → enter any rough topic → click <strong>Copy Prompt for ChatGPT</strong> → paste ChatGPT's JSON reply into <strong>Paste AI Reply</strong> → click <strong>Auto-Fill Copy</strong>. All 4 platforms populate instantly.
         </p>
       </div>
 
       <div class="step-box">
         <div class="step-head">
-          <span class="step-title">Step 3 · Manual Wrangler Reference (Optional)</span>
-          <span class="step-tag">FOR CUSTOM INFRA</span>
+          <span class="step-title">Step 3 · Manual Wrangler Reference (Only If Skipping npm run setup)</span>
+          <span class="step-tag">4 MIGRATIONS + DEPLOY</span>
         </div>
         <pre>npx wrangler d1 execute stibe-social-db --remote --file=d1/0001_initial_schema.sql
 npx wrangler d1 execute stibe-social-db --remote --file=d1/0002_ads_and_autoreply.sql
 npx wrangler d1 execute stibe-social-db --remote --file=d1/0003_add_x_twitter.sql
+npx wrangler d1 execute stibe-social-db --remote --file=d1/0004_follow_gate_dm.sql
 npm run deploy</pre>
       </div>
     </div>
 
     <div class="footer">
       <span>BUILT BY STIBE LABS PRIVATE LIMITED · MIT LICENSE</span>
-      <span>PAGE 01 / 02 · WWW.STIBE.IN</span>
+      <span>PAGE 01 / 03 · WWW.STIBE.IN</span>
     </div>
   </section>
 
-  <!-- PAGE 2: ZAPIER + BUFFER + MCP + STIBE FDE CTA -->
+  <!-- PAGE 2: STEP-BY-STEP INSTAGRAM FOLLOW-GATED COMMENT-TO-DM -->
+  <section class="page">
+    <div>
+      <div class="topbar">
+        <img src="../web/public/brand/stibe-logo.png" alt="Stibe Labs" class="logo" />
+        <span class="pill">INSTAGRAM FOLLOW-GATE DM · STEP-BY-STEP</span>
+      </div>
+
+      <h2 class="page-title">Step 4 · Set Up Instagram Follow-Gated Auto-DM</h2>
+      <p class="lead">
+        Turn every comment into a verified follower + DM lead. Works free with an <strong>Instagram Professional account</strong>
+        (Business or Creator) connected to Meta's official <strong>Instagram Login</strong> API—no ManyChat subscription needed.
+      </p>
+
+      <div class="flow-strip">
+        <div class="flow-node">
+          <div class="flow-num">01 · COMMENT</div>
+          <div class="flow-text">User comments on your Reel or Post</div>
+        </div>
+        <div class="flow-node">
+          <div class="flow-num">02 · REPLY + DM</div>
+          <div class="flow-text">Studio posts public reply &amp; Follow-First DM</div>
+        </div>
+        <div class="flow-node">
+          <div class="flow-num">03 · VERIFY</div>
+          <div class="flow-text">User follows &amp; taps <strong>I Followed ✅</strong></div>
+        </div>
+        <div class="flow-node">
+          <div class="flow-num">04 · UNLOCK</div>
+          <div class="flow-text">Meta API verifies follow &amp; sends your link!</div>
+        </div>
+      </div>
+
+      <div class="step-box">
+        <div class="step-head">
+          <span class="step-title">A · Create Meta App &amp; Add Instagram Messaging Use Case</span>
+          <span class="step-tag">DEVELOPERS.FACEBOOK.COM</span>
+        </div>
+        <ol class="ig-list">
+          <li>Open <strong>developers.facebook.com/apps</strong> → click <strong>Create App</strong> → choose <strong>Other</strong> → <strong>Business</strong> (give your app any name).</li>
+          <li>In your App Dashboard → click <strong>Add use cases</strong> → select <strong>Manage messaging &amp; content on Instagram</strong> → save.</li>
+          <li>Open <strong>Use cases → Customize (API setup with Instagram login)</strong> → click <strong>Add all required permissions</strong> (<code>instagram_business_basic</code>, <code>instagram_business_manage_comments</code>, <code>instagram_business_manage_messages</code>).</li>
+        </ol>
+      </div>
+
+      <div class="step-box">
+        <div class="step-head">
+          <span class="step-title">B · Verify Your Webhook URL &amp; Subscribe to Comment/DM Events</span>
+          <span class="step-tag">TWO-WAY HANDSHAKE</span>
+        </div>
+        <ol class="ig-list">
+          <li><strong>First in your Studio dashboard:</strong> go to <strong>MCP &amp; Hooks</strong> → select <strong>Instagram</strong> → enter any <strong>Webhook Verify Token</strong> (e.g. <code>my_verify_token_2026</code>) → click <strong>Save Encrypted Channel</strong>.</li>
+          <li><strong>Now on Meta (Configure webhooks):</strong> set Callback URL to <code>https://YOUR_WORKER_URL/api/webhooks/meta</code> and enter your exact Verify Token → click <strong>Verify and save</strong>.</li>
+          <li>Turn ON subscriptions for: <strong><code>comments</code></strong>, <strong><code>messages</code></strong>, and <strong><code>messaging_postbacks</code></strong>.</li>
+        </ol>
+      </div>
+
+      <div class="step-box">
+        <div class="step-head">
+          <span class="step-title">C · Link Your Instagram Account, Token &amp; App Secret</span>
+          <span class="step-tag">GRAPH.INSTAGRAM.COM</span>
+        </div>
+        <ol class="ig-list">
+          <li>Under <strong>Generate access tokens</strong>, click <strong>Add account</strong> and add your Instagram username. <em>(While in Development mode: log into Instagram → open <strong>instagram.com/accounts/manage_access/</strong> → <strong>Tester Invites</strong> → click <strong>Accept</strong>, then reload Meta.)</em></li>
+          <li>Click <strong>Generate token</strong> next to your account, approve the login popup, and copy the <code>IGAA...</code> token.</li>
+          <li><strong>Important:</strong> On that same account row, toggle the <strong>Webhook Subscription</strong> switch to <strong>ON</strong>! Also click <strong>Show</strong> on <strong>Instagram App Secret</strong> and copy it.</li>
+          <li>Open your Studio → <strong>MCP &amp; Hooks → Instagram</strong> → paste the <strong>Access Token</strong> (<code>IGAA...</code>) and <strong>Instagram App Secret</strong> → click <strong>Save Encrypted Channel</strong>.</li>
+        </ol>
+      </div>
+
+      <div class="step-box">
+        <div class="step-head">
+          <span class="step-title">D · Create Your Follow-Gate Auto-Reply Rule in Studio</span>
+          <span class="step-tag">AUTO-REPLY TAB</span>
+        </div>
+        <p class="note">
+          In Studio → <strong>Auto-Reply</strong> → select <strong>Instagram</strong>, set Trigger Keywords to <code>*</code> (replies to every comment) or <code>GUIDE,LINK</code>, check <strong>Require Instagram Follow Before DM Unlock</strong>, add your Instagram profile URL, and paste your GitHub/PDF/lead-magnet links.
+        </p>
+      </div>
+    </div>
+
+    <div class="footer">
+      <span>EVERY COMMENT VERIFIED LIVE VIA GRAPH.INSTAGRAM.COM/V21.0</span>
+      <span>PAGE 02 / 03 · WWW.STIBE.IN</span>
+    </div>
+  </section>
+
+  <!-- PAGE 3: ZAPIER + BUFFER + MCP + STIBE FDE CTA -->
   <section class="page">
     <div>
       <div class="topbar">
@@ -261,13 +408,13 @@ npm run deploy</pre>
         <span class="pill">ZAPIER · BUFFER · MCP · FDE</span>
       </div>
 
-      <div class="step-box" style="margin-top: 16px;">
+      <div class="step-box" style="margin-top: 14px;">
         <div class="step-head">
-          <span class="step-title">Step 4 · Connect Your Social Channels via Zapier Catch Hooks</span>
+          <span class="step-title">Step 5 · Connect Your 5 Publishing Channels via Zapier Catch Hooks</span>
           <span class="step-tag">WORKS ON ZAPIER FREE 2-STEP</span>
         </div>
         <p class="note">
-          Because Cloudflare Workers handles scheduling, retries, and URL chaining for free, your Zapier Zaps only need <strong>2 steps</strong> (Trigger: <strong>Webhooks by Zapier → Catch Hook</strong> → Action: Publish):
+          Because Cloudflare Workers handles scheduling, retries, and YouTube URL chaining for free, your Zapier Zaps only need <strong>2 steps</strong> (Trigger: <strong>Webhooks by Zapier → Catch Hook</strong> → Action: Publish):
         </p>
         <pre>• YouTube Shorts:      Action = YouTube → Upload Video (map title, caption, videoUrl)
 • Instagram Reels:     Action = Instagram for Business → Publish Video (videoUrl, caption)
@@ -277,14 +424,14 @@ npm run deploy</pre>
 • LinkedIn Company:    Action = LinkedIn → Create Company Update (caption, thumbUrl, chainedUrl)
 • X (Twitter) Free:    Action = Buffer → Add to Queue (Share Now · caption, thumbUrl)</pre>
         <p class="note">
-          Open your deployed Studio dashboard → <strong>MCP &amp; Hooks</strong> → paste each Catch Hook URL. All webhooks are stored <strong>AES-GCM encrypted</strong> in your D1 database.
+          Open your deployed Studio dashboard → <strong>MCP &amp; Hooks</strong> → enter your Channel Name &amp; Page/Channel ID → paste each Catch Hook URL. All credentials are stored <strong>AES-GCM encrypted</strong> in your D1 database.
         </p>
       </div>
 
       <div class="step-box">
         <div class="step-head">
-          <span class="step-title">Step 5 · Connect Antigravity or Claude Code via Remote MCP</span>
-          <span class="step-tag">OPTIONAL AI CONTROL</span>
+          <span class="step-title">Step 6 · Connect Antigravity or Claude Code via Remote MCP (Optional)</span>
+          <span class="step-tag">AI AGENT CONTROL</span>
         </div>
         <pre>{
   "mcpServers": {
@@ -305,7 +452,7 @@ npm run deploy</pre>
         </div>
         <p class="note">
           • <strong>License:</strong> Source code is released under the <strong>MIT License</strong> — Copyright © 2026 Stibe Labs Private Limited.<br />
-          • <strong>Zero Data Sharing:</strong> Your deployment runs exclusively on your own Cloudflare &amp; Zapier accounts.<br />
+          • <strong>Zero Data Sharing:</strong> Your deployment runs exclusively on your own Cloudflare, Meta &amp; Zapier accounts.<br />
           • <strong>Trademarks:</strong> "Stibe Labs" and "stibe.in" remain trademarks of Stibe Labs Private Limited (see <code>NOTICE</code>).
         </p>
       </div>
@@ -326,7 +473,7 @@ npm run deploy</pre>
 
     <div class="footer">
       <span>STIBE SOCIAL STUDIO · OPEN-SOURCE EDITION</span>
-      <span>PAGE 02 / 02 · WWW.STIBE.IN</span>
+      <span>PAGE 03 / 03 · WWW.STIBE.IN</span>
     </div>
   </section>
 </body>
