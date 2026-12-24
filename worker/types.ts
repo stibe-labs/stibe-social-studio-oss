@@ -33,7 +33,7 @@ export interface Env {
 }
 
 export interface PublishPayload {
-  postType?: "reel" | "carousel";
+  postType?: "reel" | "carousel" | "image";
   title?: string;
   caption: string;
   hashtags: string[];
@@ -44,4 +44,5 @@ export interface PublishPayload {
   videoUrl: string;
   mediaUrls?: string[];
   thumbUrl?: string | null;
+  submittedUrl?: string | null;
 }

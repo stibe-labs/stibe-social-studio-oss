@@ -4,8 +4,11 @@ import {
   CalendarClock,
   CheckCircle2,
   CloudUpload,
+  Copy,
   Cpu,
   ExternalLink,
+  Image as ImageIcon,
+  Images,
   Inbox,
   Link2,
   LogOut,
@@ -14,11 +17,20 @@ import {
   Play,
   RefreshCw,
   ScrollText,
+  Sparkles,
+  Trash2,
+  Video,
   XCircle,
 } from "lucide-react";
 import { AutoReplyTab, type AutoReplyRule } from "./components/AutoReplyTab";
 import { LeadsTab, type LeadRow } from "./components/LeadsTab";
 import { AdsTab, type AdAccountRow, type AdCampaignRow } from "./components/AdsTab";
+import {
+  buildChatGptPrompt,
+  formatLocalDateTime,
+  localDateTimeToUtcIso,
+  parseAiCopyResponse,
+} from "./lib/aiCopyHelper";
 
 type Platform = "youtube_shorts" | "instagram_reels" | "facebook_pages" | "linkedin" | "x_twitter";
 
@@ -77,23 +89,7 @@ const DEFAULT_TARGETS: Record<Platform, { displayName: string; targetId: string 
   x_twitter: { displayName: "Your X Account", targetId: "YOUR_X_HANDLE" },
 };
 
-function istToUtcIso(dateStr: string, timeStr: string): string {
-  return new Date(`${dateStr}T${timeStr}:00+05:30`).toISOString();
-}
-
-function formatIst(utcIso: string): string {
-  try {
-    return (
-      new Date(utcIso).toLocaleString("en-IN", {
-        timeZone: "Asia/Kolkata",
-        dateStyle: "medium",
-        timeStyle: "short",
-      }) + " IST"
-    );
-  } catch {
-    return utcIso;
-  }
-}
+const IMAGE_PLATFORMS: Platform[] = ["linkedin", "instagram_reels", "facebook_pages", "x_twitter"];
 
 function countHashtags(text: string): number {
   return new Set(text.match(/#[A-Za-z0-9_]+/g) ?? []).size;
@@ -117,33 +113,53 @@ export const App: React.FC = () => {
   const [loadingData, setLoadingData] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
 
-  const todayIst = useMemo(() => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" }), []);
+  const todayLocal = useMemo(() => {
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = String(now.getMonth() + 1).padStart(2, "0");
+    const d = String(now.getDate()).padStart(2, "0");
+    return `${y}-${m}-${d}`;
+  }, []);
+  const localTzLabel = useMemo(
+    () => Intl.DateTimeFormat().resolvedOptions().timeZone || "Local",
+    []
+  );
 
-  const [title, setTitle] = useState("Forward Deployed AI — Case Study");
+  const [composeMode, setComposeMode] = useState<"reel" | "image" | "carousel">("reel");
+  const [title, setTitle] = useState("Product Launch & Operations Walkthrough");
   const [videoUrl, setVideoUrl] = useState("");
   const [thumbUrl, setThumbUrl] = useState("");
+  const [carouselUrls, setCarouselUrls] = useState<string[]>([]);
+  const [imagePlatforms, setImagePlatforms] = useState<Platform[]>(["linkedin", "instagram_reels", "facebook_pages"]);
   const [uploading, setUploading] = useState<string | null>(null);
-  const [scheduleDate, setScheduleDate] = useState(todayIst);
-  const [ytTimeIst, setYtTimeIst] = useState("18:00");
-  const [socialTimeIst, setSocialTimeIst] = useState("19:30");
+  const [scheduleDate, setScheduleDate] = useState(todayLocal);
+  const [ytTimeLocal, setYtTimeLocal] = useState("18:00");
+  const [socialTimeLocal, setSocialTimeLocal] = useState("19:30");
+
+  // Free ChatGPT / Any Chatbot prompt + JSON auto-fill
+  const [aiTopic, setAiTopic] = useState("");
+  const [aiLink, setAiLink] = useState("");
+  const [aiPasteJson, setAiPasteJson] = useState("");
 
   const [ytTitle, setYtTitle] = useState("Why 90% of Business AI Projects Never Go Live");
   const [ytDesc, setYtDesc] = useState(
-    "Most AI demos fail when they meet real business operations. See how Forward Deployed Engineers embed directly into your workflows to ship Automation, Agentic AI & Generative AI in weeks.\n\nBook an architecture session: https://www.stibe.in\n\n#Shorts #ForwardDeployedEngineer #AgenticAI #AIAutomation #StibeLabs"
+    "Most AI demos fail when they meet real operations. Here is how our team ships practical automation in weeks.\n\nLearn more: https://stibe.in\n\n#Shorts #AIAutomation #BusinessSystems #WorkflowAutomation"
   );
   const [igCaption, setIgCaption] = useState(
-    "90% of business AI projects look impressive in a demo—and stall before reaching real operations.\n\nA Forward Deployed Engineer embeds directly into your workflows to build bespoke Automation, Agentic AI & Generative AI tailored to any industry.\n\nSave this & DM \"AI\" or visit stibe.in ↗\n\n#ForwardDeployedEngineer #AgenticAI #AIAutomation #GenerativeAI #StibeLabs"
+    "90% of business AI projects look impressive in a demo—and stall before reaching real operations.\n\nSave this post and DM \"DETAILS\" for our workflow breakdown.\n\n#AIAutomation #BusinessSystems #WorkflowAutomation #Growth"
   );
   const [fbTitle, setFbTitle] = useState("Why 90% of Business AI Projects Never Go Live");
   const [fbDesc, setFbDesc] = useState(
-    "Replace generic tools and 10-person agency overhead with 1 embedded Forward Deployed Engineer building custom Automation & Agentic AI.\n\nConsult with Stibe Labs -> https://www.stibe.in\n\n#ForwardDeployedEngineer #AIAutomation #AgenticAI #StibeLabs"
+    "Replace rigid templates and manual spreadsheets with workflows tailored to how your team operates.\n\n#BusinessAutomation #AIAutomation #Operations"
   );
   const [liComment, setLiComment] = useState(
-    "Why do 90% of enterprise AI pilots stall in demo mode?\n\nAt Stibe Labs, our Forward Deployed Engineers act as your Fractional CTO—shipping production Workflow Automation, Agentic AI & Generative AI in weeks.\n\nWatch the breakdown:\n[YouTube Short Link]\n\nConnect at https://www.stibe.in\n\n#ForwardDeployedEngineer #AgenticAI #GenerativeAI #AIAutomation #StibeLabs"
+    "Why do 90% of enterprise AI pilots stall in demo mode?\n\nBecause real operations are never as clean as pitch decks. Focus on measurable workflow bottlenecks first.\n\n#WorkflowAutomation #BusinessSystems #AI #Operations"
   );
 
   // Channel webhook / X OAuth 2.0 form
   const [chPlatform, setChPlatform] = useState<Platform>("youtube_shorts");
+  const [chDisplayName, setChDisplayName] = useState(DEFAULT_TARGETS.youtube_shorts.displayName);
+  const [chTargetId, setChTargetId] = useState("");
   const [chWebhook, setChWebhook] = useState("");
   const [chCarouselWebhook, setChCarouselWebhook] = useState("");
   const [xClientId, setXClientId] = useState("");
@@ -234,7 +250,13 @@ export const App: React.FC = () => {
     setAuthenticated(false);
   }
 
-  async function handleUpload(file: File, kind: "video" | "thumb_9x16") {
+  useEffect(() => {
+    const saved = channels.find((c) => c.platform === chPlatform);
+    setChDisplayName(saved?.display_name ?? DEFAULT_TARGETS[chPlatform].displayName);
+    setChTargetId(saved?.target_id ?? "");
+  }, [chPlatform, channels]);
+
+  async function handleUpload(file: File, kind: "video" | "thumb_9x16" | "carousel") {
     setUploading(kind);
     try {
       const res = await fetch("/api/media/upload", {
@@ -242,7 +264,7 @@ export const App: React.FC = () => {
         credentials: "include",
         headers: {
           "X-File-Name": file.name,
-          "X-Media-Kind": kind,
+          "X-Media-Kind": kind === "carousel" ? "thumb_1x1" : kind,
         },
         body: file,
       });
@@ -252,6 +274,7 @@ export const App: React.FC = () => {
         return;
       }
       if (kind === "video") setVideoUrl(data.publicUrl);
+      else if (kind === "carousel") setCarouselUrls((prev) => [...prev, data.publicUrl!].slice(0, 10));
       else setThumbUrl(data.publicUrl);
       showToast(`Uploaded ${file.name} to Cloudflare R2.`);
     } finally {
@@ -259,41 +282,147 @@ export const App: React.FC = () => {
     }
   }
 
-  async function handleSchedulePlanA(e: React.FormEvent) {
+  async function handleCopyChatGptPrompt() {
+    const prompt = buildChatGptPrompt(aiTopic || title, aiLink, composeMode);
+    try {
+      await navigator.clipboard.writeText(prompt);
+      showToast("Prompt copied! Paste it into free ChatGPT, Gemini, or Claude.");
+    } catch {
+      showToast("Could not access clipboard. Please allow clipboard access.");
+    }
+  }
+
+  function handleApplyAiJson() {
+    try {
+      const parsed = parseAiCopyResponse(aiPasteJson);
+      if (parsed.title) setTitle(parsed.title);
+      if (parsed.youtubeTitle) setYtTitle(parsed.youtubeTitle);
+      if (parsed.youtubeDescription) setYtDesc(parsed.youtubeDescription);
+      if (parsed.instagramCaption) setIgCaption(parsed.instagramCaption);
+      if (parsed.facebookTitle) setFbTitle(parsed.facebookTitle);
+      if (parsed.facebookDescription) setFbDesc(parsed.facebookDescription);
+      if (parsed.linkedinComment) setLiComment(parsed.linkedinComment);
+      setAiPasteJson("");
+      showToast("Auto-filled platform copy from AI reply!");
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Could not parse AI reply");
+    }
+  }
+
+  function toggleImagePlatform(platform: Platform) {
+    setImagePlatforms((prev) =>
+      prev.includes(platform) ? prev.filter((p) => p !== platform) : [...prev, platform]
+    );
+  }
+
+  async function handleScheduleCompose(e: React.FormEvent) {
     e.preventDefault();
-    if (!videoUrl) {
-      showToast("Upload a video to R2 or paste a public MP4 URL first.");
+
+    if (composeMode === "reel") {
+      if (!videoUrl) {
+        showToast("Upload a video to R2 or paste a public MP4 URL first.");
+        return;
+      }
+      const res = await fetch("/api/campaigns/plan-a", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title,
+          videoUrl,
+          thumbUrl: thumbUrl || undefined,
+          youtubeScheduledAtUtc: localDateTimeToUtcIso(scheduleDate, ytTimeLocal),
+          socialScheduledAtUtc: localDateTimeToUtcIso(scheduleDate, socialTimeLocal),
+          youtube: {
+            title: ytTitle,
+            description: ytDesc,
+            tags: [],
+            audioLanguage: "en",
+            defaultLanguage: "en",
+            privacyStatus: "public",
+          },
+          instagram: { caption: igCaption },
+          facebook: { title: fbTitle, description: fbDesc },
+          linkedin: { comment: liComment, previewTitle: ytTitle },
+        }),
+      });
+      const data = (await res.json()) as { campaignId?: string; error?: string };
+      if (!res.ok) {
+        showToast(data.error ?? "Failed to schedule campaign");
+        return;
+      }
+      showToast(`Reel campaign scheduled (${data.campaignId?.slice(0, 8)}) on Cloudflare Cron.`);
+      setTab("queue");
+      void loadAll();
       return;
     }
-    const res = await fetch("/api/campaigns/plan-a", {
-      method: "POST",
-      credentials: "include",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        title,
-        videoUrl,
-        thumbUrl: thumbUrl || undefined,
-        youtubeScheduledAtUtc: istToUtcIso(scheduleDate, ytTimeIst),
-        socialScheduledAtUtc: istToUtcIso(scheduleDate, socialTimeIst),
-        youtube: {
-          title: ytTitle,
-          description: ytDesc,
-          tags: ["Forward Deployed Engineer", "Agentic AI", "AI Automation", "Stibe Labs"],
-          audioLanguage: "ml",
-          defaultLanguage: "en",
-          privacyStatus: "public",
-        },
-        instagram: { caption: igCaption },
-        facebook: { title: fbTitle, description: fbDesc },
-        linkedin: { comment: liComment, previewTitle: ytTitle },
-      }),
-    });
-    const data = (await res.json()) as { campaignId?: string; error?: string };
-    if (!res.ok) {
-      showToast(data.error ?? "Failed to schedule campaign");
+
+    if (composeMode === "carousel") {
+      if (carouselUrls.length === 0) {
+        showToast("Upload at least 1 slide image to R2 first.");
+        return;
+      }
+      const res = await fetch("/api/campaigns/carousel", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title,
+          mediaUrls: carouselUrls,
+          scheduledAtUtc: localDateTimeToUtcIso(scheduleDate, socialTimeLocal),
+          instagram: { caption: igCaption },
+          facebook: { description: fbDesc },
+          linkedin: { comment: liComment, previewTitle: fbTitle || title },
+        }),
+      });
+      const data = (await res.json()) as { campaignId?: string; error?: string };
+      if (!res.ok) {
+        showToast(data.error ?? "Failed to schedule carousel");
+        return;
+      }
+      showToast(`Carousel scheduled (${data.campaignId?.slice(0, 8)}) on Cloudflare Cron.`);
+      setTab("queue");
+      void loadAll();
       return;
     }
-    showToast(`Campaign scheduled (${data.campaignId?.slice(0, 8)}) on Cloudflare Cron.`);
+
+    if (!thumbUrl) {
+      showToast("Upload a poster PNG/JPEG to R2 or paste a public image URL first.");
+      return;
+    }
+    if (imagePlatforms.length === 0) {
+      showToast("Select at least one platform for the image post.");
+      return;
+    }
+    const scheduledAtUtc = localDateTimeToUtcIso(scheduleDate, socialTimeLocal);
+    const captionFor = (p: Platform) =>
+      p === "instagram_reels" ? igCaption : p === "facebook_pages" ? fbDesc : liComment;
+    const titleFor = (p: Platform) => (p === "facebook_pages" ? fbTitle : title);
+
+    const results = await Promise.all(
+      imagePlatforms.map((platform) =>
+        fetch("/api/campaigns/single", {
+          method: "POST",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            platform,
+            postType: "image",
+            title: titleFor(platform),
+            caption: captionFor(platform),
+            thumbUrl,
+            scheduledAtUtc,
+          }),
+        })
+      )
+    );
+    const failed = results.find((r) => !r.ok);
+    if (failed) {
+      const errData = (await failed.json().catch(() => ({}))) as { error?: string };
+      showToast(errData.error ?? "Failed to schedule one or more image posts");
+      return;
+    }
+    showToast(`Scheduled native image post to ${imagePlatforms.length} platform(s).`);
     setTab("queue");
     void loadAll();
   }
@@ -301,6 +430,8 @@ export const App: React.FC = () => {
   async function handleSaveChannel(e: React.FormEvent) {
     e.preventDefault();
     const def = DEFAULT_TARGETS[chPlatform];
+    const cleanName = chDisplayName.trim() || def.displayName;
+    const cleanTargetId = chTargetId.trim() || def.targetId;
     const res = await fetch("/api/channels", {
       method: "POST",
       credentials: "include",
@@ -309,15 +440,15 @@ export const App: React.FC = () => {
         chPlatform === "x_twitter"
           ? {
               platform: chPlatform,
-              displayName: def.displayName,
-              targetId: def.targetId,
+              displayName: cleanName,
+              targetId: cleanTargetId,
               clientId: xClientId,
               clientSecret: xClientSecret,
             }
           : {
               platform: chPlatform,
-              displayName: def.displayName,
-              targetId: def.targetId,
+              displayName: cleanName,
+              targetId: cleanTargetId,
               webhookUrl: chWebhook || undefined,
               carouselWebhookUrl: chCarouselWebhook || undefined,
             }
@@ -330,7 +461,7 @@ export const App: React.FC = () => {
       }
       setChWebhook("");
       setChCarouselWebhook("");
-      showToast(`Saved AES-GCM encrypted channel for ${PLATFORM_LABELS[chPlatform]}.`);
+      showToast(`Saved AES-GCM encrypted channel for ${cleanName}.`);
       void loadAll();
     } else {
       showToast("Please provide valid OAuth 2.0 Client ID/Secret or Zapier Catch Hook URL.");
@@ -417,7 +548,7 @@ export const App: React.FC = () => {
 
           <div className="pt-3 border-t border-white/10 flex items-center justify-between font-mono-tech text-[10px] uppercase tracking-[0.14em] text-white/45">
             <span>CLOUDFLARE EDGE · D1 · R2</span>
-            <a href="https://www.stibe.in" target="_blank" rel="noreferrer" className="hover:text-white">
+            <a href="https://stibe.in" target="_blank" rel="noreferrer" className="hover:text-white">
               STIBE.IN ↗
             </a>
           </div>
@@ -492,7 +623,7 @@ export const App: React.FC = () => {
           {(
             [
               ["queue", `Queue (${jobs.length})`, CalendarClock],
-              ["compose", "Compose Reel", CloudUpload],
+              ["compose", "Compose Post", CloudUpload],
               ["autoreply", `Auto-Reply (${rules.length})`, MessageSquareReply],
               ["leads", `Leads (${leads.length})`, Inbox],
               ["ads", `Ads (${adCampaigns.length})`, Megaphone],
@@ -535,16 +666,103 @@ export const App: React.FC = () => {
       {/* Main Content */}
       <main className="flex-1 max-w-[1280px] w-full mx-auto px-4 sm:px-6 py-6">
         {tab === "compose" && (
-          <form onSubmit={handleSchedulePlanA} className="space-y-6">
+          <form onSubmit={handleScheduleCompose} className="space-y-6">
+            {/* Free ChatGPT / Any AI Chatbot Helper */}
+            <section className="glass-panel rounded-3xl p-6 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5">
+                  <div className="h-9 w-9 rounded-2xl glass-pill flex items-center justify-center text-white">
+                    <Sparkles className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <h2 className="text-base font-semibold tracking-[-0.02em] text-white">
+                      Free ChatGPT / Any Chatbot Copy Assistant
+                    </h2>
+                    <p className="font-mono-tech text-[11px] uppercase tracking-[0.14em] text-white/50">
+                      Works with Free ChatGPT, Gemini, or Claude — No Paid AI API Needed
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void handleCopyChatGptPrompt()}
+                  className="btn-primary min-h-[40px] px-4 rounded-full text-xs flex items-center gap-2 cursor-pointer"
+                >
+                  <Copy className="w-3.5 h-3.5" />
+                  Copy Prompt for ChatGPT
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <input
+                  value={aiTopic}
+                  onChange={(e) => setAiTopic(e.target.value)}
+                  placeholder="Topic or rough idea (e.g. How we cut invoice delays by 80%)"
+                  className="glass-input w-full min-h-[44px] rounded-2xl px-4 text-sm"
+                />
+                <input
+                  value={aiLink}
+                  onChange={(e) => setAiLink(e.target.value)}
+                  placeholder="Optional website / CTA link (e.g. https://yourdomain.com)"
+                  className="glass-input w-full min-h-[44px] rounded-2xl px-4 text-sm"
+                />
+              </div>
+
+              <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-end">
+                <textarea
+                  rows={2}
+                  value={aiPasteJson}
+                  onChange={(e) => setAiPasteJson(e.target.value)}
+                  placeholder='Paste ChatGPT JSON reply here, then click "Auto-Fill Copy"...'
+                  className="glass-input flex-1 rounded-2xl p-3 text-xs leading-relaxed"
+                />
+                <button
+                  type="button"
+                  onClick={handleApplyAiJson}
+                  className="btn-ghost min-h-[44px] px-5 rounded-full text-xs font-medium shrink-0 cursor-pointer"
+                >
+                  Auto-Fill Copy
+                </button>
+              </div>
+            </section>
+
             <section className="glass-panel rounded-3xl p-6 space-y-5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <h2 className="text-lg font-semibold tracking-[-0.02em] text-white">
-                    01 · Media Vault (R2) &amp; IST Schedule
+                    01 · Format, Media Vault (R2) &amp; Schedule ({localTzLabel})
                   </h2>
                   <p className="font-mono-tech text-[11px] uppercase tracking-[0.14em] text-white/50 mt-0.5">
-                    YouTube Shorts First → Instagram, Facebook &amp; LinkedIn Chained
+                    {composeMode === "reel"
+                      ? "YouTube Shorts First → Instagram, Facebook & LinkedIn Chained"
+                      : composeMode === "image"
+                      ? "Native 4:5 / 1:1 Image Post (No Cropped Link Card)"
+                      : "Multi-Image Carousel (IG, FB & LinkedIn)"}
                   </p>
+                </div>
+
+                <div className="glass-pill rounded-full p-1 flex gap-1">
+                  {(
+                    [
+                      ["reel", "Video Reel", Video],
+                      ["image", "Image Poster", ImageIcon],
+                      ["carousel", "Carousel", Images],
+                    ] as const
+                  ).map(([mode, label, Icon]) => (
+                    <button
+                      key={mode}
+                      type="button"
+                      onClick={() => setComposeMode(mode)}
+                      className={`px-3.5 py-1.5 rounded-full text-xs font-medium flex items-center gap-1.5 transition-all cursor-pointer ${
+                        composeMode === mode
+                          ? "bg-white text-black font-semibold"
+                          : "text-white/75 hover:text-white"
+                      }`}
+                    >
+                      <Icon className="w-3.5 h-3.5" />
+                      {label}
+                    </button>
+                  ))}
                 </div>
               </div>
 
@@ -560,10 +778,10 @@ export const App: React.FC = () => {
                     className="glass-input w-full min-h-[46px] rounded-2xl px-4 text-sm"
                   />
                 </div>
-                <div className="grid grid-cols-3 gap-2.5">
+                <div className={`grid gap-2.5 ${composeMode === "reel" ? "grid-cols-3" : "grid-cols-2"}`}>
                   <div>
                     <label className="block font-mono-tech text-[11px] uppercase tracking-[0.12em] text-white/55 mb-1.5">
-                      Date (IST)
+                      Date (Local)
                     </label>
                     <input
                       type="date"
@@ -573,26 +791,28 @@ export const App: React.FC = () => {
                       className="glass-input w-full min-h-[46px] rounded-2xl px-3 text-xs"
                     />
                   </div>
+                  {composeMode === "reel" && (
+                    <div>
+                      <label className="block font-mono-tech text-[11px] uppercase tracking-[0.12em] text-white/55 mb-1.5">
+                        YT Shorts
+                      </label>
+                      <input
+                        type="time"
+                        value={ytTimeLocal}
+                        onChange={(e) => setYtTimeLocal(e.target.value)}
+                        required
+                        className="glass-input w-full min-h-[46px] rounded-2xl px-3 text-xs"
+                      />
+                    </div>
+                  )}
                   <div>
                     <label className="block font-mono-tech text-[11px] uppercase tracking-[0.12em] text-white/55 mb-1.5">
-                      YT Shorts
+                      {composeMode === "reel" ? "IG/FB/LI" : "Publish Time"}
                     </label>
                     <input
                       type="time"
-                      value={ytTimeIst}
-                      onChange={(e) => setYtTimeIst(e.target.value)}
-                      required
-                      className="glass-input w-full min-h-[46px] rounded-2xl px-3 text-xs"
-                    />
-                  </div>
-                  <div>
-                    <label className="block font-mono-tech text-[11px] uppercase tracking-[0.12em] text-white/55 mb-1.5">
-                      IG/FB/LI
-                    </label>
-                    <input
-                      type="time"
-                      value={socialTimeIst}
-                      onChange={(e) => setSocialTimeIst(e.target.value)}
+                      value={socialTimeLocal}
+                      onChange={(e) => setSocialTimeLocal(e.target.value)}
                       required
                       className="glass-input w-full min-h-[46px] rounded-2xl px-3 text-xs"
                     />
@@ -600,50 +820,146 @@ export const App: React.FC = () => {
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="glass-tile rounded-2xl p-4 space-y-3">
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm font-medium text-white">Reel MP4 Video</span>
-                    <label className="btn-ghost min-h-[36px] px-3.5 rounded-full text-xs font-medium flex items-center cursor-pointer">
-                      {uploading === "video" ? "Uploading..." : "Upload MP4"}
-                      <input
-                        type="file"
-                        accept="video/mp4"
-                        className="hidden"
-                        onChange={(e) => e.target.files?.[0] && void handleUpload(e.target.files[0], "video")}
-                      />
-                    </label>
+              {composeMode === "reel" && (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="glass-tile rounded-2xl p-4 space-y-3">
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm font-medium text-white">Reel MP4 Video</span>
+                      <label className="btn-ghost min-h-[36px] px-3.5 rounded-full text-xs font-medium flex items-center cursor-pointer">
+                        {uploading === "video" ? "Uploading..." : "Upload MP4"}
+                        <input
+                          type="file"
+                          accept="video/mp4"
+                          className="hidden"
+                          onChange={(e) => e.target.files?.[0] && void handleUpload(e.target.files[0], "video")}
+                        />
+                      </label>
+                    </div>
+                    <input
+                      value={videoUrl}
+                      onChange={(e) => setVideoUrl(e.target.value)}
+                      placeholder="https://pub-...r2.dev/..."
+                      required
+                      className="glass-input w-full min-h-[44px] rounded-xl px-3.5 text-xs"
+                    />
                   </div>
-                  <input
-                    value={videoUrl}
-                    onChange={(e) => setVideoUrl(e.target.value)}
-                    placeholder="https://pub-...r2.dev/..."
-                    required
-                    className="glass-input w-full min-h-[44px] rounded-xl px-3.5 text-xs"
-                  />
-                </div>
 
+                  <div className="glass-tile rounded-2xl p-4 space-y-3">
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm font-medium text-white">Cover Poster (Optional)</span>
+                      <label className="btn-ghost min-h-[36px] px-3.5 rounded-full text-xs font-medium flex items-center cursor-pointer">
+                        {uploading === "thumb_9x16" ? "Uploading..." : "Upload PNG/JPG"}
+                        <input
+                          type="file"
+                          accept="image/png,image/jpeg"
+                          className="hidden"
+                          onChange={(e) => e.target.files?.[0] && void handleUpload(e.target.files[0], "thumb_9x16")}
+                        />
+                      </label>
+                    </div>
+                    <input
+                      value={thumbUrl}
+                      onChange={(e) => setThumbUrl(e.target.value)}
+                      placeholder="https://pub-...r2.dev/..."
+                      className="glass-input w-full min-h-[44px] rounded-xl px-3.5 text-xs"
+                    />
+                  </div>
+                </div>
+              )}
+
+              {composeMode === "image" && (
+                <div className="space-y-4">
+                  <div className="glass-tile rounded-2xl p-4 space-y-3">
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm font-medium text-white">Poster Image (PNG / JPEG)</span>
+                      <label className="btn-ghost min-h-[36px] px-3.5 rounded-full text-xs font-medium flex items-center cursor-pointer">
+                        {uploading === "thumb_9x16" ? "Uploading..." : "Upload Poster"}
+                        <input
+                          type="file"
+                          accept="image/png,image/jpeg"
+                          className="hidden"
+                          onChange={(e) => e.target.files?.[0] && void handleUpload(e.target.files[0], "thumb_9x16")}
+                        />
+                      </label>
+                    </div>
+                    <input
+                      value={thumbUrl}
+                      onChange={(e) => setThumbUrl(e.target.value)}
+                      placeholder="https://pub-...r2.dev/..."
+                      required
+                      className="glass-input w-full min-h-[44px] rounded-xl px-3.5 text-xs"
+                    />
+                  </div>
+
+                  <div className="flex flex-wrap gap-2">
+                    {IMAGE_PLATFORMS.map((p) => {
+                      const active = imagePlatforms.includes(p);
+                      return (
+                        <button
+                          key={p}
+                          type="button"
+                          onClick={() => toggleImagePlatform(p)}
+                          className={`min-h-[40px] px-4 rounded-full text-xs font-medium transition-all cursor-pointer ${
+                            active
+                              ? "bg-white text-black font-semibold"
+                              : "glass-pill text-white/75 hover:text-white"
+                          }`}
+                        >
+                          {PLATFORM_LABELS[p]}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {composeMode === "carousel" && (
                 <div className="glass-tile rounded-2xl p-4 space-y-3">
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm font-medium text-white">Cover Poster (Optional)</span>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <span className="text-sm font-medium text-white">
+                        Carousel Slides ({carouselUrls.length}/10)
+                      </span>
+                      <p className="text-xs text-white/55">
+                        IG &amp; FB publish all slides; LinkedIn uses Slide 1 unless a multi-image LinkedIn hook is set.
+                      </p>
+                    </div>
                     <label className="btn-ghost min-h-[36px] px-3.5 rounded-full text-xs font-medium flex items-center cursor-pointer">
-                      {uploading === "thumb_9x16" ? "Uploading..." : "Upload PNG"}
+                      {uploading === "carousel" ? "Uploading..." : "Add Slide (PNG/JPG)"}
                       <input
                         type="file"
                         accept="image/png,image/jpeg"
                         className="hidden"
-                        onChange={(e) => e.target.files?.[0] && void handleUpload(e.target.files[0], "thumb_9x16")}
+                        onChange={(e) => e.target.files?.[0] && void handleUpload(e.target.files[0], "carousel")}
                       />
                     </label>
                   </div>
-                  <input
-                    value={thumbUrl}
-                    onChange={(e) => setThumbUrl(e.target.value)}
-                    placeholder="https://pub-...r2.dev/..."
-                    className="glass-input w-full min-h-[44px] rounded-xl px-3.5 text-xs"
-                  />
+                  {carouselUrls.length > 0 && (
+                    <div className="space-y-2">
+                      {carouselUrls.map((url, idx) => (
+                        <div key={`${url}-${idx}`} className="flex items-center gap-2">
+                          <span className="font-mono-tech text-[11px] text-white/50 w-7">#{idx + 1}</span>
+                          <input
+                            value={url}
+                            onChange={(e) =>
+                              setCarouselUrls((prev) => prev.map((u, i) => (i === idx ? e.target.value : u)))
+                            }
+                            className="glass-input flex-1 min-h-[40px] rounded-xl px-3 text-xs"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setCarouselUrls((prev) => prev.filter((_, i) => i !== idx))}
+                            className="p-2 rounded-full bg-white/5 hover:bg-red-500/20 text-white/60 hover:text-red-300 cursor-pointer"
+                            aria-label={`Remove slide ${idx + 1}`}
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
-              </div>
+              )}
             </section>
 
             <section className="glass-panel rounded-3xl p-6 space-y-5">
@@ -652,34 +968,36 @@ export const App: React.FC = () => {
                   02 · Platform-Specific High-SEO Copy
                 </h2>
                 <p className="font-mono-tech text-[11px] uppercase tracking-[0.14em] text-white/50 mt-0.5">
-                  Max 5 Niche Hashtags · Zero Product Lock-In
+                  Max 5 Niche Hashtags · Tailored Per Platform
                 </p>
               </div>
 
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                <div className="glass-tile rounded-2xl p-4 space-y-2.5">
-                  <div className="flex items-center justify-between font-mono-tech text-[11px] uppercase tracking-[0.12em]">
-                    <span className="text-white">YouTube Shorts</span>
-                    <span className={ytTitle.length <= 55 ? "text-emerald-400" : "text-white/60"}>
-                      {ytTitle.length}/55 chars
-                    </span>
+                {composeMode === "reel" && (
+                  <div className="glass-tile rounded-2xl p-4 space-y-2.5">
+                    <div className="flex items-center justify-between font-mono-tech text-[11px] uppercase tracking-[0.12em]">
+                      <span className="text-white">YouTube Shorts</span>
+                      <span className={ytTitle.length <= 55 ? "text-emerald-400" : "text-white/60"}>
+                        {ytTitle.length}/55 chars
+                      </span>
+                    </div>
+                    <input
+                      value={ytTitle}
+                      onChange={(e) => setYtTitle(e.target.value)}
+                      className="glass-input w-full min-h-[42px] rounded-xl px-3 text-sm"
+                    />
+                    <textarea
+                      rows={4}
+                      value={ytDesc}
+                      onChange={(e) => setYtDesc(e.target.value)}
+                      className="glass-input w-full rounded-xl p-3 text-xs leading-relaxed"
+                    />
                   </div>
-                  <input
-                    value={ytTitle}
-                    onChange={(e) => setYtTitle(e.target.value)}
-                    className="glass-input w-full min-h-[42px] rounded-xl px-3 text-sm"
-                  />
-                  <textarea
-                    rows={4}
-                    value={ytDesc}
-                    onChange={(e) => setYtDesc(e.target.value)}
-                    className="glass-input w-full rounded-xl p-3 text-xs leading-relaxed"
-                  />
-                </div>
+                )}
 
                 <div className="glass-tile rounded-2xl p-4 space-y-2.5">
                   <div className="flex items-center justify-between font-mono-tech text-[11px] uppercase tracking-[0.12em]">
-                    <span className="text-white">Instagram Reels</span>
+                    <span className="text-white">Instagram</span>
                     <span className={countHashtags(igCaption) <= 5 ? "text-emerald-400" : "text-red-400"}>
                       {countHashtags(igCaption)}/5 tags
                     </span>
@@ -728,7 +1046,13 @@ export const App: React.FC = () => {
                 type="submit"
                 className="btn-primary w-full sm:w-auto min-h-[48px] px-7 rounded-full text-sm flex items-center justify-center gap-2 cursor-pointer"
               >
-                <span>Schedule 4-Platform Campaign</span>
+                <span>
+                  {composeMode === "reel"
+                    ? "Schedule 4-Platform Reel Campaign"
+                    : composeMode === "carousel"
+                    ? "Schedule Multi-Slide Carousel"
+                    : "Schedule Native Image Post"}
+                </span>
                 <ArrowUpRight className="w-4 h-4" />
               </button>
             </section>
@@ -767,7 +1091,7 @@ export const App: React.FC = () => {
                     <div>
                       <h3 className="text-base font-semibold tracking-tight text-white">{camp.title}</h3>
                       <p className="font-mono-tech text-[11px] text-white/50 mt-0.5">
-                        {camp.created_by} · {formatIst(camp.created_at)}
+                        {camp.created_by} · {formatLocalDateTime(camp.created_at)}
                       </p>
                     </div>
                     <span
@@ -792,7 +1116,7 @@ export const App: React.FC = () => {
                           <div className="min-w-0">
                             <div className="text-sm font-medium text-white">{PLATFORM_LABELS[j.platform]}</div>
                             <div className="font-mono-tech text-[11px] text-white/50 mt-0.5">
-                              {formatIst(j.scheduled_at_utc)}
+                              {formatLocalDateTime(j.scheduled_at_utc)}
                             </div>
                             {j.error_message && (
                               <div className="text-xs text-red-400 mt-1 truncate">{j.error_message}</div>
@@ -886,10 +1210,37 @@ export const App: React.FC = () => {
                 >
                   {(Object.keys(PLATFORM_LABELS) as Platform[]).map((p) => (
                     <option key={p} value={p}>
-                      {PLATFORM_LABELS[p]} — {DEFAULT_TARGETS[p].displayName}
+                      {PLATFORM_LABELS[p]}
                     </option>
                   ))}
                 </select>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-mono-tech text-[11px] uppercase tracking-[0.12em] text-white/55 mb-1.5">
+                    Channel / Page Name
+                  </label>
+                  <input
+                    value={chDisplayName}
+                    onChange={(e) => setChDisplayName(e.target.value)}
+                    placeholder={DEFAULT_TARGETS[chPlatform].displayName}
+                    required
+                    className="glass-input w-full min-h-[44px] rounded-2xl px-3.5 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block font-mono-tech text-[11px] uppercase tracking-[0.12em] text-white/55 mb-1.5">
+                    Page / Channel / Handle ID
+                  </label>
+                  <input
+                    value={chTargetId}
+                    onChange={(e) => setChTargetId(e.target.value)}
+                    placeholder={DEFAULT_TARGETS[chPlatform].targetId}
+                    required
+                    className="glass-input w-full min-h-[44px] rounded-2xl px-3.5 text-sm"
+                  />
+                </div>
               </div>
 
               {chPlatform === "x_twitter" ? (
@@ -943,7 +1294,7 @@ export const App: React.FC = () => {
 
                   <div>
                     <label className="block font-mono-tech text-[11px] uppercase tracking-[0.12em] text-white/55 mb-1.5">
-                      Multi-Image Carousel Catch Hook URL (IG / FB)
+                      Multi-Image Carousel Catch Hook URL (IG / FB / LinkedIn optional)
                     </label>
                     <input
                       type="url"
@@ -1051,7 +1402,7 @@ export const App: React.FC = () => {
                       >
                         [{l.level}] {l.message}
                       </span>
-                      <span className="font-mono-tech text-white/45">{formatIst(l.created_at)}</span>
+                      <span className="font-mono-tech text-white/45">{formatLocalDateTime(l.created_at)}</span>
                     </div>
                     {l.response_snippet && (
                       <pre className="mt-2 text-[11px] text-white/60 overflow-x-auto">{l.response_snippet}</pre>
@@ -1069,7 +1420,7 @@ export const App: React.FC = () => {
         <div className="max-w-[1280px] mx-auto flex flex-wrap items-center justify-between gap-2 font-mono-tech text-[11px] uppercase tracking-[0.14em] text-white/45">
           <span>STIBE SOCIAL STUDIO · BUILT BY STIBE LABS</span>
           <a
-            href="https://www.stibe.in"
+            href="https://stibe.in"
             target="_blank"
             rel="noreferrer"
             className="text-white/70 hover:text-white transition-colors"

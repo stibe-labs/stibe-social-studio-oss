@@ -13,6 +13,7 @@ import {
 import { createCarouselCampaign, createPlanACampaign, handleMcpRequest } from "./mcp/server";
 import { controlAdCampaign, createAdCampaign, saveAdAccount } from "./ads/engine";
 import { processInboundEngagement, upsertAutoReplyRule } from "./autoreply/engine";
+import { handleMetaWebhookEvent, verifyMetaSignature } from "./autoreply/metaFollowGate";
 import { auditSeoForPlatform, PlatformEnum } from "./seo/validators";
 import { dispatchDueJobs } from "./scheduler/dispatcher";
 import type { Env, Platform } from "./types";
@@ -86,7 +87,7 @@ app.get("/api/auth/me", async (c) => {
 
 // Protect all other /api/* routes with signed session cookie OR Bearer MCP token
 app.use("/api/*", async (c, next) => {
-  if (c.req.path.startsWith("/api/auth/")) return next();
+  if (c.req.path.startsWith("/api/auth/") || c.req.path === "/api/webhooks/meta") return next();
 
   const authHeader = c.req.header("Authorization");
   if (authHeader?.startsWith("Bearer ")) {
@@ -196,14 +197,19 @@ app.post("/api/campaigns/single", async (c) => {
   const parsed = z
     .object({
       platform: PlatformEnum,
-      postType: z.enum(["reel", "carousel"]).default("reel"),
+      postType: z.enum(["reel", "carousel", "image"]).default("reel"),
       title: z.string().min(3).max(200),
       caption: z.string().min(10).max(4000),
-      videoUrl: z.string().url(),
+      videoUrl: z.string().url().optional().nullable(),
       thumbUrl: z.string().url().optional().nullable(),
       mediaUrls: z.array(z.string().url()).optional(),
+      submittedUrl: z.string().url().optional().nullable(),
       scheduledAtUtc: z.string().datetime(),
     })
+    .refine(
+      (d) => Boolean(d.videoUrl || d.thumbUrl || (d.mediaUrls && d.mediaUrls.length > 0)),
+      { message: "Provide videoUrl, thumbUrl, or at least one mediaUrls item." }
+    )
     .safeParse(body);
   if (!parsed.success) {
     return c.json({ error: parsed.error.message }, 400);
@@ -211,20 +217,22 @@ app.post("/api/campaigns/single", async (c) => {
   const d = parsed.data;
   const campaignId = crypto.randomUUID();
   const jobId = crypto.randomUUID();
+  const primaryMediaUrl = d.videoUrl ?? d.thumbUrl ?? d.mediaUrls?.[0] ?? "";
   const payload = {
     postType: d.postType,
     title: d.title,
     caption: d.caption,
     hashtags: Array.from(new Set(d.caption.match(/#[A-Za-z0-9_]+/g) ?? [])),
-    videoUrl: d.videoUrl,
+    videoUrl: primaryMediaUrl,
     mediaUrls: d.mediaUrls ?? [],
-    thumbUrl: d.thumbUrl ?? null,
+    thumbUrl: d.thumbUrl ?? (d.postType === "image" ? primaryMediaUrl : null),
+    submittedUrl: d.submittedUrl ?? null,
   };
   await c.env.DB.batch([
     c.env.DB.prepare(
       `INSERT INTO campaigns (id, title, video_asset_id, thumb_asset_id, video_url, thumb_url, status, created_by)
        VALUES (?, ?, NULL, NULL, ?, ?, 'scheduled', 'web-studio')`
-    ).bind(campaignId, d.title, d.videoUrl, d.thumbUrl ?? null),
+    ).bind(campaignId, d.title, primaryMediaUrl, payload.thumbUrl),
     c.env.DB.prepare(
       `INSERT INTO publish_jobs (id, campaign_id, platform, scheduled_at_utc, status, idempotency_key, payload_json, depends_on_job_id)
        VALUES (?, ?, ?, ?, 'scheduled', ?, ?, NULL)`
@@ -286,6 +294,9 @@ app.post("/api/channels", async (c) => {
       apiSecret: z.string().min(8).optional(),
       accessToken: z.string().min(8).optional(),
       accessTokenSecret: z.string().min(8).optional(),
+      metaAccessToken: z.string().min(16).optional(),
+      metaAppSecret: z.string().min(8).optional(),
+      metaVerifyToken: z.string().min(4).optional(),
     })
     .safeParse(body);
   const isXOAuth2 =
@@ -296,7 +307,8 @@ app.post("/api/channels", async (c) => {
     parsed.success &&
     parsed.data.platform === "x_twitter" &&
     Boolean(parsed.data.apiKey && parsed.data.apiSecret && parsed.data.accessToken && parsed.data.accessTokenSecret);
-  if (!parsed.success || (!parsed.data.webhookUrl && !parsed.data.carouselWebhookUrl && !isXOAuth2 && !isXOAuth1)) {
+  const hasMetaDirect = parsed.success && Boolean(parsed.data.metaAccessToken || parsed.data.metaAppSecret);
+  if (!parsed.success || (!parsed.data.webhookUrl && !parsed.data.carouselWebhookUrl && !isXOAuth2 && !isXOAuth1 && !hasMetaDirect)) {
     return c.json({ error: "Invalid channel configuration" }, 400);
   }
 
@@ -322,6 +334,9 @@ app.post("/api/channels", async (c) => {
       apiSecret: parsed.data.apiSecret ?? prev.apiSecret,
       accessToken: parsed.data.accessToken ?? prev.accessToken,
       accessTokenSecret: parsed.data.accessTokenSecret ?? prev.accessTokenSecret,
+      metaAccessToken: parsed.data.metaAccessToken ?? prev.metaAccessToken,
+      metaAppSecret: parsed.data.metaAppSecret ?? prev.metaAppSecret,
+      metaVerifyToken: parsed.data.metaVerifyToken ?? prev.metaVerifyToken,
     },
     c.env.ENCRYPTION_KEY
   );
@@ -450,7 +465,7 @@ app.get("/api/logs", async (c) => {
 
 app.get("/api/autoreply/rules", async (c) => {
   const res = await c.env.DB.prepare(
-    "SELECT id, name, platform, trigger_keywords, public_reply_template, dm_reply_template, is_active, hits_count, updated_at FROM auto_reply_rules ORDER BY created_at DESC LIMIT 50"
+    "SELECT id, name, platform, trigger_keywords, public_reply_template, dm_reply_template, require_follow, follow_account_url, follow_prompt_template, guide_url, repo_url, is_active, hits_count, updated_at FROM auto_reply_rules ORDER BY created_at DESC LIMIT 50"
   ).all();
   return c.json({ rules: res.results ?? [] });
 });
@@ -483,6 +498,45 @@ app.post("/api/autoreply/simulate", async (c) => {
   } catch (err) {
     return c.json({ error: err instanceof Error ? err.message : "Simulation failed" }, 400);
   }
+});
+
+// Direct Meta / Instagram Graph API Webhook (Comments + Follow-Gated DM Postbacks)
+app.get("/api/webhooks/meta", async (c) => {
+  const mode = c.req.query("hub.mode");
+  const token = c.req.query("hub.verify_token") ?? "";
+  const challenge = c.req.query("hub.challenge") ?? "";
+  const ch = await c.env.DB.prepare("SELECT encrypted_config FROM channel_configs WHERE platform = 'instagram_reels'")
+    .first<{ encrypted_config: string }>()
+    .catch(() => null);
+  const cfg = ch
+    ? await decryptJson<{ metaVerifyToken?: string }>(ch.encrypted_config, c.env.ENCRYPTION_KEY).catch(
+        () => ({} as { metaVerifyToken?: string })
+      )
+    : {};
+  const expectedToken = cfg.metaVerifyToken || c.env.MCP_API_KEY;
+  if (mode === "subscribe" && (await timingSafeEqualStr(token, expectedToken))) {
+    return c.text(challenge, 200);
+  }
+  return c.text("Forbidden", 403);
+});
+
+app.post("/api/webhooks/meta", async (c) => {
+  const rawBody = await c.req.text();
+  const ch = await c.env.DB.prepare("SELECT encrypted_config FROM channel_configs WHERE platform = 'instagram_reels'")
+    .first<{ encrypted_config: string }>()
+    .catch(() => null);
+  const cfg = ch
+    ? await decryptJson<{ metaAppSecret?: string }>(ch.encrypted_config, c.env.ENCRYPTION_KEY).catch(
+        () => ({} as { metaAppSecret?: string })
+      )
+    : {};
+  if (cfg.metaAppSecret) {
+    const valid = await verifyMetaSignature(rawBody, c.req.header("X-Hub-Signature-256"), cfg.metaAppSecret);
+    if (!valid) return c.json({ error: "Invalid Meta signature" }, 403);
+  }
+  const parsed = JSON.parse(rawBody || "{}") as Parameters<typeof handleMetaWebhookEvent>[1];
+  const result = await handleMetaWebhookEvent(c.env, parsed);
+  return c.json({ ok: true, ...result }, 200);
 });
 
 // Inbound webhook for Zapier New Comment / Lead Ads (authenticated via Bearer MCP_API_KEY)
@@ -571,7 +625,7 @@ app.post("/api/autoreply/instagram-poll", async (c) => {
 
 app.get("/api/leads", async (c) => {
   const res = await c.env.DB.prepare(
-    "SELECT id, source_platform, external_user_handle, full_name, contact_info, message_text, matched_rule_id, auto_reply_sent, dm_sent, temperature, status, created_at FROM leads ORDER BY created_at DESC LIMIT 80"
+    "SELECT id, source_platform, external_user_handle, full_name, contact_info, message_text, matched_rule_id, auto_reply_sent, dm_sent, follow_verified, dm_stage, temperature, status, created_at FROM leads ORDER BY created_at DESC LIMIT 80"
   ).all();
   return c.json({ leads: res.results ?? [] });
 });

@@ -301,9 +301,10 @@ export async function createCarouselCampaign(
     title: input.linkedin.previewTitle,
     caption: input.linkedin.comment,
     hashtags: extractHashtags(input.linkedin.comment),
-    videoUrl: input.linkedin.submittedUrl,
+    videoUrl: leadImage,
     mediaUrls: input.mediaUrls,
     thumbUrl: leadImage,
+    submittedUrl: input.linkedin.submittedUrl ?? null,
   };
 
   await env.DB.batch([

@@ -70,6 +70,50 @@ async function syncCampaignStatus(db: D1Database, campaignId: string): Promise<v
     .run();
 }
 
+/**
+ * Resolves the Zapier webhook URL for a given platform and post type.
+ */
+export function resolveTargetWebhook(
+  platform: Platform,
+  postType: PublishPayload["postType"],
+  cfg: { webhookUrl?: string; carouselWebhookUrl?: string }
+): string {
+  const isCarousel = postType === "carousel";
+  if (isCarousel && (platform === "instagram_reels" || platform === "facebook_pages")) {
+    if (!cfg.carouselWebhookUrl) {
+      throw new Error(`Missing Zapier carousel webhook URL for ${platform}`);
+    }
+    return cfg.carouselWebhookUrl;
+  }
+  if (isCarousel && platform === "linkedin" && cfg.carouselWebhookUrl) {
+    return cfg.carouselWebhookUrl;
+  }
+  if (!cfg.webhookUrl) {
+    throw new Error(
+      isCarousel ? `Missing Zapier carousel webhook URL for ${platform}` : `Missing Zapier webhook URL for ${platform}`
+    );
+  }
+  return cfg.webhookUrl;
+}
+
+/**
+ * Resolves the chained/submitted URL for Zapier payloads.
+ * Native image and carousel posts omit chainedUrl unless explicitly provided so LinkedIn does not
+ * convert 4:5 portrait visuals into a 1.91:1 cropped link-preview card.
+ */
+export function resolveLinkedInChainedUrl(
+  platform: Platform,
+  payload: PublishPayload,
+  chainedUrl: string | null
+): string {
+  if (chainedUrl) return chainedUrl;
+  if (payload.submittedUrl) return payload.submittedUrl;
+  if (platform === "linkedin" && (payload.postType ?? "reel") === "reel") {
+    return payload.videoUrl || "";
+  }
+  return "";
+}
+
 export async function dispatchDueJobs(env: Env, nowIso = new Date().toISOString()): Promise<DispatchSummary> {
   const dueRes = await env.DB.prepare(
     `SELECT id, campaign_id, platform, scheduled_at_utc, idempotency_key, payload_json, depends_on_job_id, attempts
@@ -156,18 +200,8 @@ export async function dispatchDueJobs(env: Env, nowIso = new Date().toISOString(
       );
 
       if (channel.mode === "zapier_webhook") {
-        const isCarousel = payload.postType === "carousel";
-        const targetWebhook =
-          isCarousel && (job.platform === "instagram_reels" || job.platform === "facebook_pages")
-            ? cfg.carouselWebhookUrl
-            : cfg.webhookUrl;
-        if (!targetWebhook) {
-          throw new Error(
-            isCarousel
-              ? `Missing Zapier carousel webhook URL for ${job.platform}`
-              : `Missing Zapier webhook URL for ${job.platform}`
-          );
-        }
+        const targetWebhook = resolveTargetWebhook(job.platform, payload.postType, cfg);
+        const resolvedChainedUrl = resolveLinkedInChainedUrl(job.platform, payload, chainedUrl);
         const resp = await fetch(targetWebhook, {
           method: "POST",
           headers: {
@@ -191,7 +225,8 @@ export async function dispatchDueJobs(env: Env, nowIso = new Date().toISOString(
             videoUrl: payload.videoUrl,
             mediaUrls: payload.mediaUrls ?? [],
             thumbUrl: payload.thumbUrl ?? "",
-            chainedUrl: chainedUrl || (job.platform === "linkedin" ? (payload.videoUrl || "https://www.stibe.in") : ""),
+            submittedUrl: payload.submittedUrl ?? "",
+            chainedUrl: resolvedChainedUrl,
           }),
           signal: AbortSignal.timeout(15_000),
         });

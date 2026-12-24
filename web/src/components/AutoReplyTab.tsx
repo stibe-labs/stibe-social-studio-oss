@@ -8,6 +8,11 @@ export interface AutoReplyRule {
   trigger_keywords: string;
   public_reply_template: string;
   dm_reply_template: string | null;
+  require_follow?: number;
+  follow_account_url?: string | null;
+  follow_prompt_template?: string | null;
+  guide_url?: string | null;
+  repo_url?: string | null;
   is_active: number;
   hits_count: number;
 }
@@ -22,8 +27,15 @@ export const AutoReplyTab: React.FC<{
   const [keywords, setKeywords] = useState("ai,system,studio,price,details");
   const [pubReply, setPubReply] = useState("Thanks {{name}}! Sent you the details in DM ❤️🙌");
   const [dmReply, setDmReply] = useState(
-    "Hi {{name}}! At Stibe Labs, our Forward Deployed Engineers build custom Workflow Automation, Agentic AI & Generative AI for your business -> https://www.stibe.in"
+    "You're all set! Grab the free 1-command GitHub repo & step-by-step PDF Setup Guide below 🚀"
   );
+  const [requireFollow, setRequireFollow] = useState(true);
+  const [followAccountUrl, setFollowAccountUrl] = useState("https://instagram.com/yourhandle");
+  const [followPrompt, setFollowPrompt] = useState(
+    "Hey {{name}}! Follow our account first to unlock the free 1-command GitHub repo + PDF Setup Guide 👇"
+  );
+  const [repoUrl, setRepoUrl] = useState("https://github.com/stibe-labs/stibe-social-studio-oss");
+  const [guideUrl, setGuideUrl] = useState("");
   const [webhookUrl, setWebhookUrl] = useState("");
   const [testMsg, setTestMsg] = useState("AI system venam, details please");
   const [simResult, setSimResult] = useState<string | null>(null);
@@ -41,6 +53,11 @@ export const AutoReplyTab: React.FC<{
         publicReplyTemplate: pubReply,
         dmReplyTemplate: dmReply || undefined,
         actionWebhookUrl: webhookUrl || undefined,
+        requireFollow,
+        followAccountUrl: requireFollow && followAccountUrl ? followAccountUrl : undefined,
+        followPromptTemplate: requireFollow && followPrompt ? followPrompt : undefined,
+        repoUrl: repoUrl || undefined,
+        guideUrl: guideUrl || undefined,
         isActive: true,
       }),
     });
@@ -158,6 +175,57 @@ export const AutoReplyTab: React.FC<{
           />
         </div>
 
+        <div className="glass-tile rounded-2xl p-4 space-y-3">
+          <label className="flex items-center justify-between gap-3 cursor-pointer">
+            <div>
+              <div className="text-xs font-semibold text-white">Follow-Gated DM (Instagram Meta Webhook)</div>
+              <div className="text-[11px] text-white/55">
+                Send a Follow button first if user doesn&apos;t follow; deliver Repo &amp; PDF Guide after verification.
+              </div>
+            </div>
+            <input
+              type="checkbox"
+              checked={requireFollow}
+              onChange={(e) => setRequireFollow(e.target.checked)}
+              className="h-4 w-4 accent-white"
+            />
+          </label>
+          {requireFollow && (
+            <div className="space-y-2.5 pt-2 border-t border-white/10">
+              <input
+                type="url"
+                value={followAccountUrl}
+                onChange={(e) => setFollowAccountUrl(e.target.value)}
+                placeholder="https://instagram.com/yourhandle"
+                className="glass-input w-full min-h-[40px] rounded-xl px-3 text-xs"
+              />
+              <textarea
+                rows={2}
+                value={followPrompt}
+                onChange={(e) => setFollowPrompt(e.target.value)}
+                placeholder="Follow-first DM prompt..."
+                className="glass-input w-full rounded-xl p-2.5 text-xs"
+              />
+            </div>
+          )}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <input
+              type="url"
+              value={repoUrl}
+              onChange={(e) => setRepoUrl(e.target.value)}
+              placeholder="GitHub Repo URL (optional)"
+              className="glass-input w-full min-h-[40px] rounded-xl px-3 text-xs"
+            />
+            <input
+              type="url"
+              value={guideUrl}
+              onChange={(e) => setGuideUrl(e.target.value)}
+              placeholder="PDF Setup Guide URL (optional)"
+              className="glass-input w-full min-h-[40px] rounded-xl px-3 text-xs"
+            />
+          </div>
+        </div>
+
         <div>
           <label className="block font-mono-tech text-[11px] uppercase tracking-[0.12em] text-white/55 mb-1.5">
             Reply Dispatch Webhook URL (Optional)
@@ -219,6 +287,11 @@ export const AutoReplyTab: React.FC<{
                     </button>
                   </div>
                   <p className="text-xs text-white/75 leading-relaxed">Reply: {r.public_reply_template}</p>
+                  {r.require_follow === 1 && (
+                    <div className="font-mono-tech text-[10px] uppercase tracking-[0.12em] text-emerald-300">
+                      FOLLOW-GATE DM ENABLED · {r.follow_account_url}
+                    </div>
+                  )}
                 </div>
               ))}
             </div>

@@ -213,43 +213,37 @@
 
       <div class="step-box">
         <div class="step-head">
-          <span class="step-title">Step 1 · Clone the Open-Source Repository</span>
-          <span class="step-tag">TERMINAL</span>
+          <span class="step-title">Step 1 · Clone &amp; Run the 1-Command Guided Installer</span>
+          <span class="step-tag">TERMINAL · ~3 MINUTES</span>
         </div>
         <pre>git clone https://github.com/stibe-labs/stibe-social-studio-oss.git
 cd stibe-social-studio-oss
-npm install</pre>
-      </div>
-
-      <div class="step-box">
-        <div class="step-head">
-          <span class="step-title">Step 2 · Create Your Cloudflare D1 Database &amp; R2 Bucket</span>
-          <span class="step-tag">CLOUDFLARE FREE TIER</span>
-        </div>
-        <pre>npx wrangler login
-npx wrangler d1 create stibe-social-db
-npx wrangler r2 bucket create your-social-studio-media</pre>
+npm install
+npm run setup</pre>
         <p class="note">
-          1) Paste the printed <strong>database_id</strong> into <code>wrangler.jsonc</code>.<br />
-          2) In Cloudflare Dashboard → <strong>R2 → your-social-studio-media → Settings</strong>, enable <strong>Public Development URL</strong> (<code>r2.dev</code>) and set <code>R2_PUBLIC_BASE_URL</code> + <code>APP_ORIGIN</code> in <code>wrangler.jsonc</code>.
+          <strong>Guided Wizard:</strong> <code>npm run setup</code> automatically logs into Cloudflare, creates your D1 database and R2 bucket, enables public media URLs, generates PBKDF2 + AES-GCM secrets, applies migrations, and deploys your Studio.
         </p>
       </div>
 
       <div class="step-box">
         <div class="step-head">
-          <span class="step-title">Step 3 · Run D1 Migrations, Set Secrets &amp; Deploy</span>
-          <span class="step-tag">100% PRIVATE KEYS</span>
+          <span class="step-title">Step 2 · Use Free ChatGPT, Gemini, or Claude (No Coding)</span>
+          <span class="step-tag">FREE AI WORKFLOW</span>
+        </div>
+        <p class="note">
+          Open your deployed Studio dashboard → <strong>Compose Post</strong> → enter your topic → click <strong>Copy Prompt for ChatGPT</strong> → paste ChatGPT's JSON reply into <strong>Auto-Fill Copy</strong>. Works 100% free with any AI chatbot.
+        </p>
+      </div>
+
+      <div class="step-box">
+        <div class="step-head">
+          <span class="step-title">Step 3 · Manual Wrangler Reference (Optional)</span>
+          <span class="step-tag">FOR CUSTOM INFRA</span>
         </div>
         <pre>npx wrangler d1 execute stibe-social-db --remote --file=d1/0001_initial_schema.sql
 npx wrangler d1 execute stibe-social-db --remote --file=d1/0002_ads_and_autoreply.sql
 npx wrangler d1 execute stibe-social-db --remote --file=d1/0003_add_x_twitter.sql
-
-npx wrangler secret put ADMIN_PASSWORD_HASH
-npx wrangler secret put SESSION_SECRET
-npx wrangler secret put MCP_API_KEY
-npx wrangler secret put ENCRYPTION_KEY
-
-npm run build &amp;&amp; npx wrangler deploy</pre>
+npm run deploy</pre>
       </div>
     </div>
 

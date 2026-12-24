@@ -43,7 +43,7 @@ export const AdsTab: React.FC<{
   );
   const [budget, setBudget] = useState(500);
   const [cpaGuard, setCpaGuard] = useState(350);
-  const [targetUrl, setTargetUrl] = useState("https://www.stibe.in");
+  const [targetUrl, setTargetUrl] = useState("https://stibe.in");
   const [launchNow, setLaunchNow] = useState(false);
 
   const [accProvider, setAccProvider] = useState<AdAccountRow["provider"]>("google_ads");

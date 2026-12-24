@@ -10,6 +10,11 @@ export const AutoReplyRuleSchema = z.object({
   publicReplyTemplate: z.string().min(3).max(1000),
   dmReplyTemplate: z.string().max(2000).optional().nullable(),
   actionWebhookUrl: z.string().url().optional().nullable(),
+  requireFollow: z.boolean().optional().default(false),
+  followAccountUrl: z.string().url().optional().nullable(),
+  followPromptTemplate: z.string().max(1000).optional().nullable(),
+  guideUrl: z.string().url().optional().nullable(),
+  repoUrl: z.string().url().optional().nullable(),
   isActive: z.boolean().default(true),
 });
 
@@ -68,8 +73,8 @@ export async function upsertAutoReplyRule(env: Env, raw: unknown) {
 
   await env.DB.prepare(
     `INSERT INTO auto_reply_rules
-       (id, name, platform, trigger_keywords, public_reply_template, dm_reply_template, action_webhook_url_enc, is_active, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+       (id, name, platform, trigger_keywords, public_reply_template, dm_reply_template, action_webhook_url_enc, require_follow, follow_account_url, follow_prompt_template, guide_url, repo_url, is_active, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
      ON CONFLICT(id) DO UPDATE SET
        name = excluded.name,
        platform = excluded.platform,
@@ -77,6 +82,11 @@ export async function upsertAutoReplyRule(env: Env, raw: unknown) {
        public_reply_template = excluded.public_reply_template,
        dm_reply_template = excluded.dm_reply_template,
        action_webhook_url_enc = COALESCE(excluded.action_webhook_url_enc, auto_reply_rules.action_webhook_url_enc),
+       require_follow = excluded.require_follow,
+       follow_account_url = excluded.follow_account_url,
+       follow_prompt_template = excluded.follow_prompt_template,
+       guide_url = excluded.guide_url,
+       repo_url = excluded.repo_url,
        is_active = excluded.is_active,
        updated_at = excluded.updated_at`
   )
@@ -88,6 +98,11 @@ export async function upsertAutoReplyRule(env: Env, raw: unknown) {
       input.publicReplyTemplate,
       input.dmReplyTemplate ?? null,
       encWebhook,
+      input.requireFollow ? 1 : 0,
+      input.followAccountUrl ?? null,
+      input.followPromptTemplate ?? null,
+      input.guideUrl ?? null,
+      input.repoUrl ?? null,
       input.isActive ? 1 : 0
     )
     .run();

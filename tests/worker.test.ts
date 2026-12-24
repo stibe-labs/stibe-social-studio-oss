@@ -7,8 +7,15 @@ import {
   hashPasswordPbkdf2,
   verifyPassword,
 } from "../worker/auth/crypto";
-import { auditSeoForPlatform } from "../worker/seo/validators";
+import { auditSeoForPlatform, CarouselScheduleSchema } from "../worker/seo/validators";
 import { classifyLeadTemperature } from "../worker/autoreply/engine";
+import { resolveLinkedInChainedUrl, resolveTargetWebhook } from "../worker/scheduler/dispatcher";
+import { buildChatGptPrompt, localDateTimeToUtcIso, parseAiCopyResponse } from "../web/src/lib/aiCopyHelper";
+import {
+  buildFollowGateButtonPayload,
+  buildGuideDeliveryButtonPayload,
+  verifyMetaSignature,
+} from "../worker/autoreply/metaFollowGate";
 import type { Env } from "../worker/types";
 
 function makeTestEnv(): Env {
@@ -122,5 +129,118 @@ describe("Stibe Social Studio — Security, SEO & MCP Tests", () => {
     expect(classifyLeadTemperature("എനിക്ക് ഒരു സിസ്റ്റം വേണം")).toBe("hot");
     expect(classifyLeadTemperature("Please send more details")).toBe("warm");
     expect(classifyLeadTemperature("Nice video!")).toBe("cold");
+  });
+
+  it("omits chainedUrl on LinkedIn image and carousel posts unless explicitly submitted", () => {
+    const basePayload = {
+      caption: "Native poster caption #StibeLabs",
+      hashtags: ["#StibeLabs"],
+      videoUrl: "https://stibe.in",
+      thumbUrl: "https://pub-test.r2.dev/poster.png",
+    };
+
+    expect(
+      resolveLinkedInChainedUrl("linkedin", { ...basePayload, postType: "carousel" }, null)
+    ).toBe("");
+    expect(
+      resolveLinkedInChainedUrl("linkedin", { ...basePayload, postType: "image" }, null)
+    ).toBe("");
+    expect(
+      resolveLinkedInChainedUrl(
+        "linkedin",
+        { ...basePayload, postType: "carousel", submittedUrl: "https://stibe.in/work" },
+        null
+      )
+    ).toBe("https://stibe.in/work");
+    expect(
+      resolveLinkedInChainedUrl(
+        "linkedin",
+        { ...basePayload, postType: "reel", videoUrl: "https://pub-test.r2.dev/reel.mp4" },
+        "https://youtube.com/shorts/abc123"
+      )
+    ).toBe("https://youtube.com/shorts/abc123");
+
+    const parsedCarousel = CarouselScheduleSchema.parse({
+      title: "FDE Carousel",
+      mediaUrls: ["https://pub-test.r2.dev/slide-1.png"],
+      scheduledAtUtc: "2026-12-25T10:00:00.000Z",
+      instagram: { caption: "Instagram carousel caption #StibeLabs" },
+      facebook: { description: "Facebook carousel description #StibeLabs" },
+      linkedin: { comment: "LinkedIn carousel comment #StibeLabs", previewTitle: "FDE Carousel" },
+    });
+    expect(parsedCarousel.linkedin.submittedUrl).toBeUndefined();
+  });
+
+  it("resolves LinkedIn carousel webhook with fallback and enforces IG/FB carousel webhook", () => {
+    expect(
+      resolveTargetWebhook("linkedin", "carousel", { webhookUrl: "https://hooks.zapier.com/li" })
+    ).toBe("https://hooks.zapier.com/li");
+    expect(
+      resolveTargetWebhook("linkedin", "carousel", {
+        webhookUrl: "https://hooks.zapier.com/li",
+        carouselWebhookUrl: "https://hooks.zapier.com/li-carousel",
+      })
+    ).toBe("https://hooks.zapier.com/li-carousel");
+    expect(() =>
+      resolveTargetWebhook("instagram_reels", "carousel", { webhookUrl: "https://hooks.zapier.com/ig" })
+    ).toThrow(/carousel webhook/i);
+  });
+
+  it("builds a free ChatGPT prompt and parses fenced or prose-wrapped AI JSON responses", () => {
+    const prompt = buildChatGptPrompt("Invoice automation", "https://example.com", "image");
+    expect(prompt).toContain("Invoice automation");
+    expect(prompt).toContain("https://example.com");
+    expect(prompt).toContain("youtubeTitle");
+
+    const parsed = parseAiCopyResponse(`Sure! Here is your copy:
+\`\`\`json
+{
+  "title": "Invoice Automation",
+  "youtubeTitle": "Cut Invoice Delays by 80%",
+  "instagramCaption": "Automate billing in weeks. #Automation #Operations #Growth"
+}
+\`\`\`
+Hope this helps!`);
+    expect(parsed.title).toBe("Invoice Automation");
+    expect(parsed.youtubeTitle).toBe("Cut Invoice Delays by 80%");
+    expect(parsed.instagramCaption).toContain("#Automation");
+
+    expect(() => parseAiCopyResponse("No JSON here")).toThrow(/JSON/i);
+    expect(localDateTimeToUtcIso("2026-12-25", "10:00")).toMatch(/^\d{4}-\d{2}-\d{2}T/);
+  });
+
+  it("builds Instagram Follow-Gate & Guide DM templates and verifies Meta HMAC-SHA256 signatures", async () => {
+    const gate = buildFollowGateButtonPayload(
+      "igsid-123",
+      "Follow first!",
+      "https://instagram.com/stibe.india",
+      "rule-1"
+    );
+    expect(gate.recipient.id).toBe("igsid-123");
+    expect(gate.message.attachment.payload.buttons).toHaveLength(2);
+    expect(gate.message.attachment.payload.buttons[1].payload).toBe("FOLLOW_VERIFY:rule-1");
+
+    const guide = buildGuideDeliveryButtonPayload(
+      "igsid-123",
+      "Here is your guide!",
+      "https://github.com/stibe-labs/stibe-social-studio-oss",
+      "https://pub-test.r2.dev/guide.pdf"
+    );
+    expect("attachment" in guide.message ? guide.message.attachment?.payload.buttons : []).toHaveLength(2);
+
+    const secret = "meta-test-secret";
+    const body = '{"object":"instagram"}';
+    const key = await crypto.subtle.importKey(
+      "raw",
+      new TextEncoder().encode(secret),
+      { name: "HMAC", hash: "SHA-256" },
+      false,
+      ["sign"]
+    );
+    const sig = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(body));
+    const header =
+      "sha256=" + Array.from(new Uint8Array(sig)).map((b) => b.toString(16).padStart(2, "0")).join("");
+    expect(await verifyMetaSignature(body, header, secret)).toBe(true);
+    expect(await verifyMetaSignature(body, "sha256=deadbeef", secret)).toBe(false);
   });
 });

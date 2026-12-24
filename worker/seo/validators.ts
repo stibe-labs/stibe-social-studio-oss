@@ -119,6 +119,7 @@ export const CarouselScheduleSchema = z.object({
   linkedin: z.object({
     comment: z.string().min(10).max(2900),
     previewTitle: z.string().min(3).max(200),
-    submittedUrl: z.string().url().default("https://www.stibe.in"),
+    /** Optional explicit URL; omit for native image/carousel posts so LinkedIn does not force a cropped 1.91:1 link card */
+    submittedUrl: z.string().url().optional(),
   }),
 });
