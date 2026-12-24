@@ -41,35 +41,61 @@ interface MetaWebhookBody {
 export async function verifyMetaSignature(
   rawBody: string,
   signatureHeader: string | undefined,
-  appSecret: string
+  appSecretOrSecrets: string | string[]
 ): Promise<boolean> {
   if (!signatureHeader || !signatureHeader.startsWith("sha256=")) return false;
-  const enc = new TextEncoder();
-  const key = await crypto.subtle.importKey(
-    "raw",
-    enc.encode(appSecret),
-    { name: "HMAC", hash: "SHA-256" },
-    false,
-    ["sign"]
+  const secrets = (Array.isArray(appSecretOrSecrets) ? appSecretOrSecrets : [appSecretOrSecrets]).filter(
+    (s): s is string => typeof s === "string" && s.length > 0
   );
-  const sigBuf = await crypto.subtle.sign("HMAC", key, enc.encode(rawBody));
-  const expected =
-    "sha256=" +
-    Array.from(new Uint8Array(sigBuf))
-      .map((b) => b.toString(16).padStart(2, "0"))
-      .join("");
-  return timingSafeEqualStr(signatureHeader, expected);
+  if (secrets.length === 0) return false;
+  const enc = new TextEncoder();
+  const bodyBytes = enc.encode(rawBody);
+  for (const secret of secrets) {
+    const key = await crypto.subtle.importKey(
+      "raw",
+      enc.encode(secret),
+      { name: "HMAC", hash: "SHA-256" },
+      false,
+      ["sign"]
+    );
+    const sigBuf = await crypto.subtle.sign("HMAC", key, bodyBytes);
+    const expected =
+      "sha256=" +
+      Array.from(new Uint8Array(sigBuf))
+        .map((b) => b.toString(16).padStart(2, "0"))
+        .join("");
+    if (await timingSafeEqualStr(signatureHeader, expected)) return true;
+  }
+  return false;
+}
+
+export function resolveMetaGraphBase(accessToken: string): string {
+  return accessToken.trim().startsWith("IG")
+    ? "https://graph.instagram.com/v21.0"
+    : "https://graph.facebook.com/v21.0";
+}
+
+export function resolveMetaMessagesUrl(accessToken: string, explicitAccountId?: string | null): string {
+  const base = resolveMetaGraphBase(accessToken);
+  const target = explicitAccountId?.trim() || "me";
+  return `${base}/${encodeURIComponent(target)}/messages`;
+}
+
+export type MetaRecipient = string | { id: string } | { comment_id: string };
+
+function normalizeRecipient(recipient: MetaRecipient): { id: string } | { comment_id: string } {
+  return typeof recipient === "string" ? { id: recipient } : recipient;
 }
 
 export function buildFollowGateButtonPayload(
-  recipientId: string,
+  recipient: MetaRecipient,
   text: string,
   followUrl: string,
   ruleId: string,
-  verifyLabel = "I Followed ✅ Send Guide"
+  verifyLabel = "I Followed ✅"
 ) {
   return {
-    recipient: { id: recipientId },
+    recipient: normalizeRecipient(recipient),
     message: {
       attachment: {
         type: "template",
@@ -87,7 +113,7 @@ export function buildFollowGateButtonPayload(
 }
 
 export function buildGuideDeliveryButtonPayload(
-  recipientId: string,
+  recipient: MetaRecipient,
   text: string,
   repoUrl: string | null,
   guideUrl: string | null
@@ -97,10 +123,10 @@ export function buildGuideDeliveryButtonPayload(
   if (guideUrl) buttons.push({ type: "web_url", url: guideUrl, title: "PDF Setup Guide ↗" });
 
   if (buttons.length === 0) {
-    return { recipient: { id: recipientId }, message: { text: text.slice(0, 1000) } };
+    return { recipient: normalizeRecipient(recipient), message: { text: text.slice(0, 1000) } };
   }
   return {
-    recipient: { id: recipientId },
+    recipient: normalizeRecipient(recipient),
     message: {
       attachment: {
         type: "template",
@@ -119,9 +145,13 @@ export async function checkInstagramFollower(
   accessToken: string
 ): Promise<{ followed: boolean; consentRequired: boolean; username?: string }> {
   try {
+    const graphBase = resolveMetaGraphBase(accessToken);
     const resp = await fetch(
-      `https://graph.instagram.com/v21.0/${encodeURIComponent(igUserId)}?fields=is_user_follow_business,username&access_token=${encodeURIComponent(accessToken)}`,
-      { signal: AbortSignal.timeout(5000) }
+      `${graphBase}/${encodeURIComponent(igUserId)}?fields=is_user_follow_business,username`,
+      {
+        headers: { Authorization: `Bearer ${accessToken}` },
+        signal: AbortSignal.timeout(5000),
+      }
     );
     const data = (await resp.json().catch(() => ({}))) as {
       is_user_follow_business?: boolean;
@@ -138,17 +168,30 @@ export async function checkInstagramFollower(
   }
 }
 
-async function postGraphJson(url: string, accessToken: string, body: Record<string, unknown>): Promise<boolean> {
-  const resp = await fetch(url, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify(body),
-    signal: AbortSignal.timeout(8000),
-  });
-  return resp.ok;
+async function postGraphJson(
+  url: string,
+  accessToken: string,
+  body: Record<string, unknown>
+): Promise<{ ok: boolean; status: number; error?: string }> {
+  try {
+    const resp = await fetch(url, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(8000),
+    });
+    if (resp.ok) return { ok: true, status: resp.status };
+    const errText = (await resp.text().catch(() => "")).slice(0, 240);
+    console.warn(JSON.stringify({ event: "meta_graph_error", url, status: resp.status, error: errText }));
+    return { ok: false, status: resp.status, error: errText };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : "fetch_failed";
+    console.warn(JSON.stringify({ event: "meta_graph_exception", url, error: msg }));
+    return { ok: false, status: 0, error: msg };
+  }
 }
 
 function renderVars(tpl: string, handle?: string | null): string {
@@ -173,7 +216,10 @@ export async function handleMetaWebhookEvent(
     : {};
 
   const accessToken = cfg.metaAccessToken;
-  const igAccountId = cfg.metaIgAccountId || ch?.target_id || "me";
+  const graphBase = accessToken ? resolveMetaGraphBase(accessToken) : "https://graph.instagram.com/v21.0";
+  const isIgLoginToken = Boolean(accessToken?.trim().startsWith("IG"));
+  const defaultAccountId = isIgLoginToken ? cfg.metaIgAccountId || "me" : cfg.metaIgAccountId || ch?.target_id || "me";
+  const messagesUrl = accessToken ? resolveMetaMessagesUrl(accessToken, defaultAccountId) : "";
 
   const rulesRes = await env.DB.prepare(
     `SELECT id, name, platform, trigger_keywords, public_reply_template, dm_reply_template,
@@ -211,15 +257,37 @@ export async function handleMetaWebhookEvent(
       let dmStage: "none" | "awaiting_follow" | "delivered" = "none";
 
       if (accessToken) {
-        const pubOk = await postGraphJson(
-          `https://graph.facebook.com/v21.0/${encodeURIComponent(commentId)}/replies`,
+        const pubRes = await postGraphJson(
+          `${graphBase}/${encodeURIComponent(commentId)}/replies`,
           accessToken,
           { message: renderVars(rule.public_reply_template, username) }
         );
-        if (pubOk) {
+        if (pubRes.ok) {
           publicSent = 1;
           actions.push(`public_reply:${commentId}`);
         }
+
+        const sendCommentPrivateReply = async (
+          payload: Record<string, unknown>,
+          fallbackText: string
+        ): Promise<boolean> => {
+          const primary = await postGraphJson(messagesUrl, accessToken, payload);
+          if (primary.ok) return true;
+          const plain = await postGraphJson(messagesUrl, accessToken, {
+            recipient: { comment_id: commentId },
+            message: { text: fallbackText.slice(0, 1000) },
+          });
+          if (plain.ok) return true;
+          if (!isIgLoginToken) {
+            const legacy = await postGraphJson(
+              `https://graph.facebook.com/v21.0/${encodeURIComponent(commentId)}/private_replies`,
+              accessToken,
+              { message: fallbackText.slice(0, 1000) }
+            );
+            return legacy.ok;
+          }
+          return false;
+        };
 
         if (rule.require_follow === 1 && rule.follow_account_url) {
           const check = igUserId
@@ -232,10 +300,14 @@ export async function handleMetaWebhookEvent(
                 `Here is your free GitHub Repo (${rule.repo_url ?? ""}) & PDF Setup Guide (${rule.guide_url ?? ""}) 🚀`,
               username
             );
-            const ok = await postGraphJson(
-              `https://graph.facebook.com/v21.0/${encodeURIComponent(commentId)}/private_replies`,
-              accessToken,
-              { message: deliveryMsg }
+            const ok = await sendCommentPrivateReply(
+              buildGuideDeliveryButtonPayload(
+                { comment_id: commentId },
+                deliveryMsg,
+                rule.repo_url,
+                rule.guide_url
+              ),
+              deliveryMsg
             );
             if (ok) {
               dmSent = 1;
@@ -246,31 +318,28 @@ export async function handleMetaWebhookEvent(
           } else {
             const gateText = renderVars(
               rule.follow_prompt_template ||
-                `Hey {{name}}! Follow our account (${rule.follow_account_url}) first, then reply "FOLLOWED" here to unlock the GitHub repo & PDF Setup Guide 👇`,
+                `Hey {{name}}! Follow our account (${rule.follow_account_url}) first, then tap "I Followed ✅" below to unlock the GitHub repo & PDF Setup Guide 👇`,
               username
             );
-            const ok = await postGraphJson(
-              `https://graph.facebook.com/v21.0/${encodeURIComponent(commentId)}/private_replies`,
-              accessToken,
-              { message: gateText }
+            const ok = await sendCommentPrivateReply(
+              buildFollowGateButtonPayload(
+                { comment_id: commentId },
+                gateText,
+                rule.follow_account_url,
+                rule.id
+              ),
+              gateText
             );
             if (ok) {
               dmStage = "awaiting_follow";
               actions.push(`private_reply_follow_gate:${commentId}`);
             }
-            if (igUserId) {
-              await postGraphJson(
-                `https://graph.facebook.com/v21.0/${encodeURIComponent(igAccountId)}/messages`,
-                accessToken,
-                buildFollowGateButtonPayload(igUserId, gateText, rule.follow_account_url, rule.id)
-              ).catch(() => false);
-            }
           }
         } else if (rule.dm_reply_template) {
-          const ok = await postGraphJson(
-            `https://graph.facebook.com/v21.0/${encodeURIComponent(commentId)}/private_replies`,
-            accessToken,
-            { message: renderVars(rule.dm_reply_template, username) }
+          const dmMsg = renderVars(rule.dm_reply_template, username);
+          const ok = await sendCommentPrivateReply(
+            buildGuideDeliveryButtonPayload({ comment_id: commentId }, dmMsg, rule.repo_url, rule.guide_url),
+            dmMsg
           );
           if (ok) {
             dmSent = 1;
@@ -317,12 +386,12 @@ export async function handleMetaWebhookEvent(
             "Awesome—thanks for following! Tap below to grab the free 1-command GitHub repo & PDF Setup Guide 🚀",
           check.username
         );
-        const ok = await postGraphJson(
-          `https://graph.facebook.com/v21.0/${encodeURIComponent(igAccountId)}/messages`,
+        const sent = await postGraphJson(
+          messagesUrl,
           accessToken,
           buildGuideDeliveryButtonPayload(senderId, deliveryText, rule.repo_url, rule.guide_url)
         );
-        if (ok) {
+        if (sent.ok) {
           actions.push(`dm_verified_delivered:${senderId}`);
           await env.DB.prepare(
             `UPDATE leads
@@ -335,12 +404,12 @@ export async function handleMetaWebhookEvent(
       } else if (rule.follow_account_url) {
         const nudgeText =
           "Almost there! Looks like you haven't followed yet—tap Follow below, then tap Check Again ✅ to unlock the repo & PDF guide 👇";
-        const ok = await postGraphJson(
-          `https://graph.facebook.com/v21.0/${encodeURIComponent(igAccountId)}/messages`,
+        const sent = await postGraphJson(
+          messagesUrl,
           accessToken,
           buildFollowGateButtonPayload(senderId, nudgeText, rule.follow_account_url, rule.id, "Check Again ✅")
         );
-        if (ok) actions.push(`dm_follow_nudge:${senderId}`);
+        if (sent.ok) actions.push(`dm_follow_nudge:${senderId}`);
       }
     }
   }

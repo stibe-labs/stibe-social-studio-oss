@@ -296,7 +296,9 @@ app.post("/api/channels", async (c) => {
       accessTokenSecret: z.string().min(8).optional(),
       metaAccessToken: z.string().min(16).optional(),
       metaAppSecret: z.string().min(8).optional(),
+      metaIgAppSecret: z.string().min(8).optional(),
       metaVerifyToken: z.string().min(4).optional(),
+      metaIgAccountId: z.string().min(1).max(64).optional(),
     })
     .safeParse(body);
   const isXOAuth2 =
@@ -307,7 +309,15 @@ app.post("/api/channels", async (c) => {
     parsed.success &&
     parsed.data.platform === "x_twitter" &&
     Boolean(parsed.data.apiKey && parsed.data.apiSecret && parsed.data.accessToken && parsed.data.accessTokenSecret);
-  const hasMetaDirect = parsed.success && Boolean(parsed.data.metaAccessToken || parsed.data.metaAppSecret);
+  const hasMetaDirect =
+    parsed.success &&
+    Boolean(
+      parsed.data.metaAccessToken ||
+        parsed.data.metaAppSecret ||
+        parsed.data.metaIgAppSecret ||
+        parsed.data.metaVerifyToken ||
+        parsed.data.metaIgAccountId
+    );
   if (!parsed.success || (!parsed.data.webhookUrl && !parsed.data.carouselWebhookUrl && !isXOAuth2 && !isXOAuth1 && !hasMetaDirect)) {
     return c.json({ error: "Invalid channel configuration" }, 400);
   }
@@ -336,7 +346,9 @@ app.post("/api/channels", async (c) => {
       accessTokenSecret: parsed.data.accessTokenSecret ?? prev.accessTokenSecret,
       metaAccessToken: parsed.data.metaAccessToken ?? prev.metaAccessToken,
       metaAppSecret: parsed.data.metaAppSecret ?? prev.metaAppSecret,
+      metaIgAppSecret: parsed.data.metaIgAppSecret ?? prev.metaIgAppSecret,
       metaVerifyToken: parsed.data.metaVerifyToken ?? prev.metaVerifyToken,
+      metaIgAccountId: parsed.data.metaIgAccountId ?? prev.metaIgAccountId,
     },
     c.env.ENCRYPTION_KEY
   );
@@ -526,16 +538,30 @@ app.post("/api/webhooks/meta", async (c) => {
     .first<{ encrypted_config: string }>()
     .catch(() => null);
   const cfg = ch
-    ? await decryptJson<{ metaAppSecret?: string }>(ch.encrypted_config, c.env.ENCRYPTION_KEY).catch(
-        () => ({} as { metaAppSecret?: string })
-      )
+    ? await decryptJson<{ metaAppSecret?: string; metaIgAppSecret?: string }>(
+        ch.encrypted_config,
+        c.env.ENCRYPTION_KEY
+      ).catch(() => ({} as { metaAppSecret?: string; metaIgAppSecret?: string }))
     : {};
-  if (cfg.metaAppSecret) {
-    const valid = await verifyMetaSignature(rawBody, c.req.header("X-Hub-Signature-256"), cfg.metaAppSecret);
-    if (!valid) return c.json({ error: "Invalid Meta signature" }, 403);
+  const secrets = [cfg.metaIgAppSecret, cfg.metaAppSecret].filter((s): s is string => Boolean(s));
+  if (secrets.length > 0) {
+    const valid = await verifyMetaSignature(rawBody, c.req.header("X-Hub-Signature-256"), secrets);
+    if (!valid) {
+      console.warn(JSON.stringify({ event: "meta_webhook_invalid_signature" }));
+      return c.json({ error: "Invalid Meta signature" }, 403);
+    }
   }
   const parsed = JSON.parse(rawBody || "{}") as Parameters<typeof handleMetaWebhookEvent>[1];
   const result = await handleMetaWebhookEvent(c.env, parsed);
+  console.log(
+    JSON.stringify({
+      event: "meta_webhook_processed",
+      object: parsed.object ?? "unknown",
+      entries: parsed.entry?.length ?? 0,
+      processed: result.processed,
+      actions: result.actions,
+    })
+  );
   return c.json({ ok: true, ...result }, 200);
 });
 

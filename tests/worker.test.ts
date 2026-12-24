@@ -14,6 +14,8 @@ import { buildChatGptPrompt, localDateTimeToUtcIso, parseAiCopyResponse } from "
 import {
   buildFollowGateButtonPayload,
   buildGuideDeliveryButtonPayload,
+  resolveMetaGraphBase,
+  resolveMetaMessagesUrl,
   verifyMetaSignature,
 } from "../worker/autoreply/metaFollowGate";
 import type { Env } from "../worker/types";
@@ -210,14 +212,22 @@ Hope this helps!`);
   });
 
   it("builds Instagram Follow-Gate & Guide DM templates and verifies Meta HMAC-SHA256 signatures", async () => {
+    expect(resolveMetaGraphBase("IGAAtesttoken123")).toBe("https://graph.instagram.com/v21.0");
+    expect(resolveMetaGraphBase("EAAtesttoken123")).toBe("https://graph.facebook.com/v21.0");
+    expect(resolveMetaMessagesUrl("IGAAtesttoken123")).toBe("https://graph.instagram.com/v21.0/me/messages");
+    expect(resolveMetaMessagesUrl("EAAtesttoken123", "17841475678767076")).toBe(
+      "https://graph.facebook.com/v21.0/17841475678767076/messages"
+    );
+
     const gate = buildFollowGateButtonPayload(
-      "igsid-123",
+      { comment_id: "cm_99" },
       "Follow first!",
       "https://instagram.com/stibe.india",
       "rule-1"
     );
-    expect(gate.recipient.id).toBe("igsid-123");
+    expect("comment_id" in gate.recipient && gate.recipient.comment_id).toBe("cm_99");
     expect(gate.message.attachment.payload.buttons).toHaveLength(2);
+    expect(gate.message.attachment.payload.buttons[1].title.length).toBeLessThanOrEqual(20);
     expect(gate.message.attachment.payload.buttons[1].payload).toBe("FOLLOW_VERIFY:rule-1");
 
     const guide = buildGuideDeliveryButtonPayload(
@@ -241,6 +251,7 @@ Hope this helps!`);
     const header =
       "sha256=" + Array.from(new Uint8Array(sig)).map((b) => b.toString(16).padStart(2, "0")).join("");
     expect(await verifyMetaSignature(body, header, secret)).toBe(true);
-    expect(await verifyMetaSignature(body, "sha256=deadbeef", secret)).toBe(false);
+    expect(await verifyMetaSignature(body, header, ["other-secret", secret])).toBe(true);
+    expect(await verifyMetaSignature(body, "sha256=deadbeef", [secret])).toBe(false);
   });
 });

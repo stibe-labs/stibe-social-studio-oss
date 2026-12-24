@@ -156,7 +156,7 @@ export const App: React.FC = () => {
     "Why do 90% of enterprise AI pilots stall in demo mode?\n\nBecause real operations are never as clean as pitch decks. Focus on measurable workflow bottlenecks first.\n\n#WorkflowAutomation #BusinessSystems #AI #Operations"
   );
 
-  // Channel webhook / X OAuth 2.0 form
+  // Channel webhook / X OAuth 2.0 / Meta Instagram DM form
   const [chPlatform, setChPlatform] = useState<Platform>("youtube_shorts");
   const [chDisplayName, setChDisplayName] = useState(DEFAULT_TARGETS.youtube_shorts.displayName);
   const [chTargetId, setChTargetId] = useState("");
@@ -164,6 +164,9 @@ export const App: React.FC = () => {
   const [chCarouselWebhook, setChCarouselWebhook] = useState("");
   const [xClientId, setXClientId] = useState("");
   const [xClientSecret, setXClientSecret] = useState("");
+  const [metaAccessToken, setMetaAccessToken] = useState("");
+  const [metaIgAppSecret, setMetaIgAppSecret] = useState("");
+  const [metaVerifyToken, setMetaVerifyToken] = useState("");
 
   const showToast = useCallback((msg: string) => {
     setToast(msg);
@@ -451,6 +454,13 @@ export const App: React.FC = () => {
               targetId: cleanTargetId,
               webhookUrl: chWebhook || undefined,
               carouselWebhookUrl: chCarouselWebhook || undefined,
+              ...(chPlatform === "instagram_reels"
+                ? {
+                    metaAccessToken: metaAccessToken || undefined,
+                    metaIgAppSecret: metaIgAppSecret || undefined,
+                    metaVerifyToken: metaVerifyToken || undefined,
+                  }
+                : {}),
             }
       ),
     });
@@ -461,10 +471,13 @@ export const App: React.FC = () => {
       }
       setChWebhook("");
       setChCarouselWebhook("");
+      setMetaAccessToken("");
+      setMetaIgAppSecret("");
+      setMetaVerifyToken("");
       showToast(`Saved AES-GCM encrypted channel for ${cleanName}.`);
       void loadAll();
     } else {
-      showToast("Please provide valid OAuth 2.0 Client ID/Secret or Zapier Catch Hook URL.");
+      showToast("Provide a valid Webhook URL, OAuth 2.0 credentials, or Meta Instagram DM token/secret.");
     }
   }
 
@@ -1304,6 +1317,43 @@ export const App: React.FC = () => {
                       className="glass-input w-full min-h-[46px] rounded-2xl px-3.5 text-sm"
                     />
                   </div>
+
+                  {chPlatform === "instagram_reels" && (
+                    <div className="glass-tile rounded-2xl p-4 space-y-3 border border-white/15">
+                      <div>
+                        <div className="font-mono-tech text-[10px] uppercase tracking-[0.14em] text-emerald-400">
+                          Meta Instagram Direct DM &amp; Follow-Gate (Optional)
+                        </div>
+                        <p className="text-[11px] text-white/55 mt-1">
+                          Webhook Callback URL:{" "}
+                          <code className="text-white/90">{`${window.location.origin}/api/webhooks/meta`}</code>
+                        </p>
+                      </div>
+                      <input
+                        type="password"
+                        value={metaAccessToken}
+                        onChange={(e) => setMetaAccessToken(e.target.value)}
+                        placeholder="Instagram Access Token (IGAA... or EAA...)"
+                        className="glass-input w-full min-h-[44px] rounded-xl px-3.5 text-xs"
+                      />
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <input
+                          type="password"
+                          value={metaIgAppSecret}
+                          onChange={(e) => setMetaIgAppSecret(e.target.value)}
+                          placeholder="Instagram App Secret (for X-Hub-Signature)"
+                          className="glass-input w-full min-h-[44px] rounded-xl px-3.5 text-xs"
+                        />
+                        <input
+                          type="text"
+                          value={metaVerifyToken}
+                          onChange={(e) => setMetaVerifyToken(e.target.value)}
+                          placeholder="Webhook Verify Token"
+                          className="glass-input w-full min-h-[44px] rounded-xl px-3.5 text-xs"
+                        />
+                      </div>
+                    </div>
+                  )}
                 </>
               )}
 
